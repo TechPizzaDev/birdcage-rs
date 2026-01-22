@@ -74,9 +74,6 @@ pub(crate) struct Channel<T> {
     /// The buffer holding slots.
     buffer: Box<[Slot<T>]>,
 
-    /// A stamp with the value of `{ lap: 1, mark: 0, index: 0 }`.
-    one_lap: usize,
-
     /// If this bit is set in the tail, that means the channel is disconnected.
     mark_bit: usize,
 
@@ -94,7 +91,6 @@ impl<T> Channel<T> {
 
         // Compute constants `mark_bit` and `one_lap`.
         let mark_bit = (cap + 1).next_power_of_two();
-        let one_lap = mark_bit * 2;
 
         // Head is initialized to `{ lap: 0, mark: 0, index: 0 }`.
         let head = 0;
@@ -115,13 +111,18 @@ impl<T> Channel<T> {
 
         Self {
             buffer,
-            one_lap,
             mark_bit,
             head: CachePadded::new(AtomicUsize::new(head)),
             tail: CachePadded::new(AtomicUsize::new(tail)),
             senders: SyncWaker::new(),
             receivers: SyncWaker::new(),
         }
+    }
+
+    /// A stamp with the value of `{ lap: 1, mark: 0, index: 0 }`.
+    #[inline(always)]
+    fn one_lap(&self) -> usize {
+        self.mark_bit * 2
     }
 
     /// Returns a receiver handle to the channel.
@@ -149,7 +150,7 @@ impl<T> Channel<T> {
 
             // Deconstruct the tail.
             let index = tail & (self.mark_bit - 1);
-            let lap = tail & !(self.one_lap - 1);
+            let lap = tail & !(self.one_lap() - 1);
 
             // Inspect the corresponding slot.
             debug_assert!(index < self.buffer.len());
@@ -165,7 +166,7 @@ impl<T> Channel<T> {
                 } else {
                     // One lap forward, index wraps around to zero.
                     // Set to `{ lap: lap.wrapping_add(1), mark: 0, index: 0 }`.
-                    lap.wrapping_add(self.one_lap)
+                    lap.wrapping_add(self.one_lap())
                 };
 
                 // Try moving the tail.
@@ -186,12 +187,12 @@ impl<T> Channel<T> {
                         backoff.spin();
                     }
                 }
-            } else if stamp.wrapping_add(self.one_lap) == tail + 1 {
+            } else if stamp.wrapping_add(self.one_lap()) == tail + 1 {
                 atomic::fence(Ordering::SeqCst);
                 let head = self.head.load(Ordering::Relaxed);
 
                 // If the head lags one lap behind the tail as well...
-                if head.wrapping_add(self.one_lap) == tail {
+                if head.wrapping_add(self.one_lap()) == tail {
                     // ...then the channel is full.
                     return false;
                 }
@@ -232,7 +233,7 @@ impl<T> Channel<T> {
         loop {
             // Deconstruct the head.
             let index = head & (self.mark_bit - 1);
-            let lap = head & !(self.one_lap - 1);
+            let lap = head & !(self.one_lap() - 1);
 
             // Inspect the corresponding slot.
             debug_assert!(index < self.buffer.len());
@@ -248,7 +249,7 @@ impl<T> Channel<T> {
                 } else {
                     // One lap forward, index wraps around to zero.
                     // Set to `{ lap: lap.wrapping_add(1), mark: 0, index: 0 }`.
-                    lap.wrapping_add(self.one_lap)
+                    lap.wrapping_add(self.one_lap())
                 };
 
                 // Try moving the head.
@@ -261,7 +262,7 @@ impl<T> Channel<T> {
                     Ok(_) => {
                         // Prepare the token for the follow-up call to `read`.
                         token.array.slot = slot as *const Slot<T> as *const u8;
-                        token.array.stamp = head.wrapping_add(self.one_lap);
+                        token.array.stamp = head.wrapping_add(self.one_lap());
                         return true;
                     }
                     Err(h) => {
@@ -517,44 +518,46 @@ impl<T> Channel<T> {
         //
         // Note: If the tail changes just before we load the head, that means there was a moment
         // when the channel was not full, so it is safe to just return `false`.
-        head.wrapping_add(self.one_lap) == tail & !self.mark_bit
+        head.wrapping_add(self.one_lap()) == tail & !self.mark_bit
     }
 }
 
 impl<T> Drop for Channel<T> {
     fn drop(&mut self) {
-        if mem::needs_drop::<T>() {
-            // Get the index of the head.
-            let head = *self.head.get_mut();
-            let tail = *self.tail.get_mut();
+        if !mem::needs_drop::<T>() {
+            return;
+        }
 
-            let hix = head & (self.mark_bit - 1);
-            let tix = tail & (self.mark_bit - 1);
+        // Get the index of the head.
+        let head = *self.head.get_mut();
+        let tail = *self.tail.get_mut();
 
-            let len = if hix < tix {
-                tix - hix
-            } else if hix > tix {
-                self.cap() - hix + tix
-            } else if (tail & !self.mark_bit) == head {
-                0
+        let hix = head & (self.mark_bit - 1);
+        let tix = tail & (self.mark_bit - 1);
+
+        let len = if hix < tix {
+            tix - hix
+        } else if hix > tix {
+            self.cap() - hix + tix
+        } else if (tail & !self.mark_bit) == head {
+            0
+        } else {
+            self.cap()
+        };
+
+        // Loop over all slots that hold a message and drop them.
+        for i in 0..len {
+            // Compute the index of the next slot holding a message.
+            let index = if hix + i < self.cap() {
+                hix + i
             } else {
-                self.cap()
+                hix + i - self.cap()
             };
 
-            // Loop over all slots that hold a message and drop them.
-            for i in 0..len {
-                // Compute the index of the next slot holding a message.
-                let index = if hix + i < self.cap() {
-                    hix + i
-                } else {
-                    hix + i - self.cap()
-                };
-
-                unsafe {
-                    debug_assert!(index < self.buffer.len());
-                    let slot = self.buffer.get_unchecked_mut(index);
-                    (*slot.msg.get()).assume_init_drop();
-                }
+            unsafe {
+                debug_assert!(index < self.buffer.len());
+                let slot = self.buffer.get_unchecked_mut(index);
+                (*slot.msg.get()).assume_init_drop();
             }
         }
     }
