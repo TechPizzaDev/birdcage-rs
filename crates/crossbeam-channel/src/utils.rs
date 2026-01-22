@@ -16,7 +16,7 @@ pub(crate) fn shuffle<T>(v: &mut [T]) {
         static RNG: Cell<Wrapping<u32>> = const { Cell::new(Wrapping(1_406_868_647)) };
     }
 
-    let _ = RNG.try_with(|rng| {
+    _ = RNG.try_with(|rng| {
         for i in 1..len {
             // This is the 32-bit variant of Xorshift.
             //

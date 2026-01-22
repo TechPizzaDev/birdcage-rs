@@ -5,10 +5,10 @@
 use std::sync::atomic::AtomicUsize;
 use std::sync::atomic::Ordering;
 use std::thread;
+use std::thread::scope;
 use std::time::{Duration, Instant};
 
-use crossbeam_channel::{after, select, tick, Select, TryRecvError};
-use crossbeam_utils::thread::scope;
+use crossbeam_channel::{Select, TryRecvError, after, select, tick};
 
 fn ms(ms: u64) -> Duration {
     Duration::from_millis(ms)
@@ -160,7 +160,7 @@ fn recv_two() {
     let r2 = tick(ms(50));
 
     scope(|scope| {
-        scope.spawn(|_| {
+        scope.spawn(|| {
             for _ in 0..10 {
                 select! {
                     recv(r1) -> _ => {}
@@ -168,7 +168,7 @@ fn recv_two() {
                 }
             }
         });
-        scope.spawn(|_| {
+        scope.spawn(|| {
             for _ in 0..10 {
                 select! {
                     recv(r1) -> _ => {}
@@ -176,8 +176,7 @@ fn recv_two() {
                 }
             }
         });
-    })
-    .unwrap();
+    });
 }
 
 #[test]
@@ -222,7 +221,7 @@ fn select() {
 
     scope(|scope| {
         for _ in 0..THREADS {
-            scope.spawn(|_| {
+            scope.spawn(|| {
                 let timeout = after(ms(1100));
                 loop {
                     let mut sel = Select::new();
@@ -248,8 +247,7 @@ fn select() {
                 }
             });
         }
-    })
-    .unwrap();
+    });
 
     assert_eq!(hits.load(Ordering::SeqCst), 8);
 }
@@ -265,7 +263,7 @@ fn ready() {
 
     scope(|scope| {
         for _ in 0..THREADS {
-            scope.spawn(|_| {
+            scope.spawn(|| {
                 let timeout = after(ms(1100));
                 'outer: loop {
                     let mut sel = Select::new();
@@ -297,8 +295,7 @@ fn ready() {
                 }
             });
         }
-    })
-    .unwrap();
+    });
 
     assert_eq!(hits.load(Ordering::SeqCst), 8);
 }

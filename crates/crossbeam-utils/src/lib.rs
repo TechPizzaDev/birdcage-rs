@@ -86,7 +86,3 @@ pub use crate::backoff::Backoff;
 
 #[cfg(feature = "std")]
 pub mod sync;
-
-#[cfg(feature = "std")]
-#[cfg(not(crossbeam_loom))]
-pub mod thread;

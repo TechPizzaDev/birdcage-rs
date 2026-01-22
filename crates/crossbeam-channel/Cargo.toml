@@ -5,8 +5,7 @@ name = "crossbeam-channel"
 # - Update README.md (when increasing major or minor version)
 # - Run './tools/publish.sh crossbeam-channel <version>'
 version = "0.5.15"
-edition = "2021"
-rust-version = "1.60"
+edition.workspace = true
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/crossbeam-rs/crossbeam"
 homepage = "https://github.com/crossbeam-rs/crossbeam/tree/master/crossbeam-channel"
@@ -31,5 +30,5 @@ fastrand = "2"
 num_cpus = "1.13.0"
 signal-hook = "0.3"
 
-[lints]
-workspace = true
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(crossbeam_sanitize)'] }

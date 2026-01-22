@@ -42,8 +42,9 @@
 //! }
 //! ```
 
+use std::thread;
+
 use crossbeam_channel::{bounded, select};
-use crossbeam_utils::thread;
 
 fn main() {
     let people = vec!["Anna", "Bob", "Cody", "Dave", "Eva"];
@@ -60,10 +61,9 @@ fn main() {
     thread::scope(|scope| {
         for name in people {
             let (s, r) = (s.clone(), r.clone());
-            scope.spawn(move |_| seek(name, s, r));
+            scope.spawn(move || seek(name, s, r));
         }
-    })
-    .unwrap();
+    });
 
     // Check if there is a pending send operation.
     if let Ok(name) = r.try_recv() {

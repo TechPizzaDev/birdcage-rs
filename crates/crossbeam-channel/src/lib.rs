@@ -129,7 +129,7 @@
 //!
 //! scope(|scope| {
 //!     // Spawn a thread that receives a message and then sends one.
-//!     scope.spawn(|_| {
+//!     scope.spawn(|| {
 //!         r.recv().unwrap();
 //!         s.send(2).unwrap();
 //!     });

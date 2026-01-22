@@ -5,8 +5,7 @@ name = "crossbeam-utils"
 # - Update README.md (when increasing major or minor version)
 # - Run './tools/publish.sh crossbeam-utils <version>'
 version = "0.8.21"
-edition = "2021"
-rust-version = "1.56"
+edition.workspace = true
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/crossbeam-rs/crossbeam"
 homepage = "https://github.com/crossbeam-rs/crossbeam/tree/master/crossbeam-utils"
@@ -41,5 +40,5 @@ loom = { version = "0.7.1", optional = true }
 [dev-dependencies]
 fastrand = "2"
 
-[lints]
-workspace = true
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(crossbeam_loom)'] }

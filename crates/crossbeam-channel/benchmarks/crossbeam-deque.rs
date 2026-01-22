@@ -27,13 +27,13 @@ fn spsc() {
     let rx = tx.stealer();
 
     crossbeam::scope(|scope| {
-        scope.spawn(move |_| {
+        scope.spawn(move || {
             for i in 0..MESSAGES {
                 tx.push(message::new(i));
             }
         });
 
-        scope.spawn(move |_| {
+        scope.spawn(move || {
             for _ in 0..MESSAGES {
                 loop {
                     match rx.steal() {

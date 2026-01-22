@@ -22,7 +22,7 @@ fn spsc(cap: usize) {
     let mut rx = tx.add_rx();
 
     crossbeam::scope(|scope| {
-        scope.spawn(|_| {
+        scope.spawn(|| {
             for i in 0..MESSAGES {
                 tx.broadcast(message::new(i));
             }

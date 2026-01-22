@@ -1,7 +1,8 @@
 //! Tests for iteration over receivers.
 
+use std::thread::scope;
+
 use crossbeam_channel::unbounded;
-use crossbeam_utils::thread::scope;
 
 #[test]
 fn nested_recv_iter() {
@@ -9,7 +10,7 @@ fn nested_recv_iter() {
     let (total_s, total_r) = unbounded::<i32>();
 
     scope(|scope| {
-        scope.spawn(move |_| {
+        scope.spawn(move || {
             let mut acc = 0;
             for x in r.iter() {
                 acc += x;
@@ -22,8 +23,7 @@ fn nested_recv_iter() {
         s.send(2).unwrap();
         drop(s);
         assert_eq!(total_r.recv().unwrap(), 6);
-    })
-    .unwrap();
+    });
 }
 
 #[test]
@@ -32,7 +32,7 @@ fn recv_iter_break() {
     let (count_s, count_r) = unbounded();
 
     scope(|scope| {
-        scope.spawn(move |_| {
+        scope.spawn(move || {
             let mut count = 0;
             for x in r.iter() {
                 if count >= 3 {
@@ -50,8 +50,7 @@ fn recv_iter_break() {
         let _ = s.send(2);
         drop(s);
         assert_eq!(count_r.recv().unwrap(), 4);
-    })
-    .unwrap();
+    });
 }
 
 #[test]
@@ -60,7 +59,7 @@ fn recv_try_iter() {
     let (response_s, response_r) = unbounded();
 
     scope(|scope| {
-        scope.spawn(move |_| {
+        scope.spawn(move || {
             let mut count = 0;
             loop {
                 for x in response_r.try_iter() {
@@ -78,8 +77,7 @@ fn recv_try_iter() {
                 break;
             }
         }
-    })
-    .unwrap();
+    });
 }
 
 #[test]

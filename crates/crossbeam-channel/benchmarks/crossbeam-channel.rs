@@ -28,7 +28,7 @@ fn spsc(cap: Option<usize>) {
     let (tx, rx) = new(cap);
 
     crossbeam::scope(|scope| {
-        scope.spawn(|_| {
+        scope.spawn(|| {
             for i in 0..MESSAGES {
                 tx.send(message::new(i)).unwrap();
             }
@@ -46,7 +46,7 @@ fn mpsc(cap: Option<usize>) {
 
     crossbeam::scope(|scope| {
         for _ in 0..THREADS {
-            scope.spawn(|_| {
+            scope.spawn(|| {
                 for i in 0..MESSAGES / THREADS {
                     tx.send(message::new(i)).unwrap();
                 }
@@ -65,7 +65,7 @@ fn mpmc(cap: Option<usize>) {
 
     crossbeam::scope(|scope| {
         for _ in 0..THREADS {
-            scope.spawn(|_| {
+            scope.spawn(|| {
                 for i in 0..MESSAGES / THREADS {
                     tx.send(message::new(i)).unwrap();
                 }
@@ -73,7 +73,7 @@ fn mpmc(cap: Option<usize>) {
         }
 
         for _ in 0..THREADS {
-            scope.spawn(|_| {
+            scope.spawn(|| {
                 for _ in 0..MESSAGES / THREADS {
                     rx.recv().unwrap();
                 }
@@ -89,7 +89,7 @@ fn select_rx(cap: Option<usize>) {
     crossbeam::scope(|scope| {
         for (tx, _) in &chans {
             let tx = tx.clone();
-            scope.spawn(move |_| {
+            scope.spawn(move || {
                 for i in 0..MESSAGES / THREADS {
                     tx.send(message::new(i)).unwrap();
                 }
@@ -114,7 +114,7 @@ fn select_both(cap: Option<usize>) {
 
     crossbeam::scope(|scope| {
         for _ in 0..THREADS {
-            scope.spawn(|_| {
+            scope.spawn(|| {
                 for i in 0..MESSAGES / THREADS {
                     let mut sel = Select::new();
                     for (tx, _) in &chans {
@@ -128,7 +128,7 @@ fn select_both(cap: Option<usize>) {
         }
 
         for _ in 0..THREADS {
-            scope.spawn(|_| {
+            scope.spawn(|| {
                 for _ in 0..MESSAGES / THREADS {
                     let mut sel = Select::new();
                     for (_, rx) in &chans {

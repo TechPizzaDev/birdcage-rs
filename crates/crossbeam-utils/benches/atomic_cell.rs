@@ -3,9 +3,9 @@
 extern crate test;
 
 use std::sync::Barrier;
+use std::thread;
 
 use crossbeam_utils::atomic::AtomicCell;
-use crossbeam_utils::thread;
 
 #[bench]
 fn load_u8(b: &mut test::Bencher) {
@@ -30,7 +30,7 @@ fn fetch_add_u8(b: &mut test::Bencher) {
 #[bench]
 fn compare_exchange_u8(b: &mut test::Bencher) {
     let a = AtomicCell::new(0u8);
-    let mut i = 0;
+    let mut i: u8 = 0;
     b.iter(|| {
         let _ = a.compare_exchange(i, i.wrapping_add(1));
         i = i.wrapping_add(1);
@@ -50,18 +50,20 @@ fn concurrent_load_u8(b: &mut test::Bencher) {
 
     thread::scope(|scope| {
         for _ in 0..THREADS {
-            scope.spawn(|_| loop {
-                start.wait();
+            scope.spawn(|| {
+                loop {
+                    start.wait();
 
-                let mut sum = 0;
-                for _ in 0..STEPS {
-                    sum += a.load();
-                }
-                test::black_box(sum);
+                    let mut sum = 0;
+                    for _ in 0..STEPS {
+                        sum += a.load();
+                    }
+                    test::black_box(sum);
 
-                end.wait();
-                if exit.load() {
-                    break;
+                    end.wait();
+                    if exit.load() {
+                        break;
+                    }
                 }
             });
         }
@@ -77,8 +79,7 @@ fn concurrent_load_u8(b: &mut test::Bencher) {
         start.wait();
         exit.store(true);
         end.wait();
-    })
-    .unwrap();
+    });
 }
 
 #[bench]
@@ -104,7 +105,7 @@ fn fetch_add_usize(b: &mut test::Bencher) {
 #[bench]
 fn compare_exchange_usize(b: &mut test::Bencher) {
     let a = AtomicCell::new(0usize);
-    let mut i = 0;
+    let mut i: usize = 0;
     b.iter(|| {
         let _ = a.compare_exchange(i, i.wrapping_add(1));
         i = i.wrapping_add(1);
@@ -124,18 +125,20 @@ fn concurrent_load_usize(b: &mut test::Bencher) {
 
     thread::scope(|scope| {
         for _ in 0..THREADS {
-            scope.spawn(|_| loop {
-                start.wait();
+            scope.spawn(|| {
+                loop {
+                    start.wait();
 
-                let mut sum = 0;
-                for _ in 0..STEPS {
-                    sum += a.load();
-                }
-                test::black_box(sum);
+                    let mut sum = 0;
+                    for _ in 0..STEPS {
+                        sum += a.load();
+                    }
+                    test::black_box(sum);
 
-                end.wait();
-                if exit.load() {
-                    break;
+                    end.wait();
+                    if exit.load() {
+                        break;
+                    }
                 }
             });
         }
@@ -151,6 +154,5 @@ fn concurrent_load_usize(b: &mut test::Bencher) {
         start.wait();
         exit.store(true);
         end.wait();
-    })
-    .unwrap();
+    });
 }

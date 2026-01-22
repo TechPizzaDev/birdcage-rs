@@ -2,8 +2,9 @@
 
 extern crate test;
 
+use std::thread::scope;
+
 use crossbeam_channel::{bounded, unbounded};
-use crossbeam_utils::thread::scope;
 use test::Bencher;
 
 const TOTAL_STEPS: usize = 40_000;
@@ -44,7 +45,7 @@ mod unbounded {
         let (s2, r2) = bounded(0);
         scope(|scope| {
             for _ in 0..threads {
-                scope.spawn(|_| {
+                scope.spawn(|| {
                     while r1.recv().is_ok() {
                         for i in 0..steps {
                             s.send(i as i32).unwrap();
@@ -64,8 +65,7 @@ mod unbounded {
                 }
             });
             drop(s1);
-        })
-        .unwrap();
+        });
     }
 
     #[bench]
@@ -76,7 +76,7 @@ mod unbounded {
         let (s1, r1) = bounded(0);
         let (s2, r2) = bounded(0);
         scope(|scope| {
-            scope.spawn(|_| {
+            scope.spawn(|| {
                 while r1.recv().is_ok() {
                     for i in 0..steps {
                         s.send(i as i32).unwrap();
@@ -93,8 +93,7 @@ mod unbounded {
                 r2.recv().unwrap();
             });
             drop(s1);
-        })
-        .unwrap();
+        });
     }
 
     #[bench]
@@ -107,7 +106,7 @@ mod unbounded {
         let (s2, r2) = bounded(0);
         scope(|scope| {
             for _ in 0..threads {
-                scope.spawn(|_| {
+                scope.spawn(|| {
                     while r1.recv().is_ok() {
                         for _ in 0..steps {
                             r.recv().unwrap();
@@ -129,8 +128,7 @@ mod unbounded {
                 }
             });
             drop(s1);
-        })
-        .unwrap();
+        });
     }
 
     #[bench]
@@ -143,7 +141,7 @@ mod unbounded {
         let (s2, r2) = bounded(0);
         scope(|scope| {
             for _ in 0..threads {
-                scope.spawn(|_| {
+                scope.spawn(|| {
                     while r1.recv().is_ok() {
                         for i in 0..steps {
                             s.send(i as i32).unwrap();
@@ -165,8 +163,7 @@ mod unbounded {
                 }
             });
             drop(s1);
-        })
-        .unwrap();
+        });
     }
 
     #[bench]
@@ -179,7 +176,7 @@ mod unbounded {
         let (s2, r2) = bounded(0);
         scope(|scope| {
             for _ in 0..threads / 2 {
-                scope.spawn(|_| {
+                scope.spawn(|| {
                     while r1.recv().is_ok() {
                         for i in 0..steps {
                             s.send(i as i32).unwrap();
@@ -189,7 +186,7 @@ mod unbounded {
                 });
             }
             for _ in 0..threads / 2 {
-                scope.spawn(|_| {
+                scope.spawn(|| {
                     while r1.recv().is_ok() {
                         for _ in 0..steps {
                             r.recv().unwrap();
@@ -208,8 +205,7 @@ mod unbounded {
                 }
             });
             drop(s1);
-        })
-        .unwrap();
+        });
     }
 }
 
@@ -224,7 +220,7 @@ mod bounded_n {
         let (s1, r1) = bounded(0);
         let (s2, r2) = bounded(0);
         scope(|scope| {
-            scope.spawn(|_| {
+            scope.spawn(|| {
                 while r1.recv().is_ok() {
                     for i in 0..steps {
                         s.send(i as i32).unwrap();
@@ -241,8 +237,7 @@ mod bounded_n {
                 r2.recv().unwrap();
             });
             drop(s1);
-        })
-        .unwrap();
+        });
     }
 
     #[bench]
@@ -255,7 +250,7 @@ mod bounded_n {
         let (s2, r2) = bounded(0);
         scope(|scope| {
             for _ in 0..threads {
-                scope.spawn(|_| {
+                scope.spawn(|| {
                     while r1.recv().is_ok() {
                         for _ in 0..steps {
                             r.recv().unwrap();
@@ -277,8 +272,7 @@ mod bounded_n {
                 }
             });
             drop(s1);
-        })
-        .unwrap();
+        });
     }
 
     #[bench]
@@ -291,7 +285,7 @@ mod bounded_n {
         let (s2, r2) = bounded(0);
         scope(|scope| {
             for _ in 0..threads {
-                scope.spawn(|_| {
+                scope.spawn(|| {
                     while r1.recv().is_ok() {
                         for i in 0..steps {
                             s.send(i as i32).unwrap();
@@ -313,8 +307,7 @@ mod bounded_n {
                 }
             });
             drop(s1);
-        })
-        .unwrap();
+        });
     }
 
     #[bench]
@@ -327,7 +320,7 @@ mod bounded_n {
         let (s2, r2) = bounded(0);
         scope(|scope| {
             for _ in 0..threads {
-                scope.spawn(|_| {
+                scope.spawn(|| {
                     while r1.recv().is_ok() {
                         for i in 0..steps {
                             s.send(i as i32).unwrap();
@@ -347,8 +340,7 @@ mod bounded_n {
                 }
             });
             drop(s1);
-        })
-        .unwrap();
+        });
     }
 
     #[bench]
@@ -362,7 +354,7 @@ mod bounded_n {
         let (s2, r2) = bounded(0);
         scope(|scope| {
             for _ in 0..threads / 2 {
-                scope.spawn(|_| {
+                scope.spawn(|| {
                     while r1.recv().is_ok() {
                         for i in 0..steps {
                             s.send(i as i32).unwrap();
@@ -372,7 +364,7 @@ mod bounded_n {
                 });
             }
             for _ in 0..threads / 2 {
-                scope.spawn(|_| {
+                scope.spawn(|| {
                     while r1.recv().is_ok() {
                         for _ in 0..steps {
                             r.recv().unwrap();
@@ -391,8 +383,7 @@ mod bounded_n {
                 }
             });
             drop(s1);
-        })
-        .unwrap();
+        });
     }
 }
 
@@ -421,7 +412,7 @@ mod bounded_1 {
         let (s1, r1) = bounded(0);
         let (s2, r2) = bounded(0);
         scope(|scope| {
-            scope.spawn(|_| {
+            scope.spawn(|| {
                 while r1.recv().is_ok() {
                     for i in 0..steps {
                         s.send(i as i32).unwrap();
@@ -438,8 +429,7 @@ mod bounded_1 {
                 r2.recv().unwrap();
             });
             drop(s1);
-        })
-        .unwrap();
+        });
     }
 
     #[bench]
@@ -452,7 +442,7 @@ mod bounded_1 {
         let (s2, r2) = bounded(0);
         scope(|scope| {
             for _ in 0..threads {
-                scope.spawn(|_| {
+                scope.spawn(|| {
                     while r1.recv().is_ok() {
                         for _ in 0..steps {
                             r.recv().unwrap();
@@ -474,8 +464,7 @@ mod bounded_1 {
                 }
             });
             drop(s1);
-        })
-        .unwrap();
+        });
     }
 
     #[bench]
@@ -488,7 +477,7 @@ mod bounded_1 {
         let (s2, r2) = bounded(0);
         scope(|scope| {
             for _ in 0..threads {
-                scope.spawn(|_| {
+                scope.spawn(|| {
                     while r1.recv().is_ok() {
                         for i in 0..steps {
                             s.send(i as i32).unwrap();
@@ -510,8 +499,7 @@ mod bounded_1 {
                 }
             });
             drop(s1);
-        })
-        .unwrap();
+        });
     }
 
     #[bench]
@@ -524,7 +512,7 @@ mod bounded_1 {
         let (s2, r2) = bounded(0);
         scope(|scope| {
             for _ in 0..threads / 2 {
-                scope.spawn(|_| {
+                scope.spawn(|| {
                     while r1.recv().is_ok() {
                         for i in 0..steps {
                             s.send(i as i32).unwrap();
@@ -534,7 +522,7 @@ mod bounded_1 {
                 });
             }
             for _ in 0..threads / 2 {
-                scope.spawn(|_| {
+                scope.spawn(|| {
                     while r1.recv().is_ok() {
                         for _ in 0..steps {
                             r.recv().unwrap();
@@ -553,8 +541,7 @@ mod bounded_1 {
                 }
             });
             drop(s1);
-        })
-        .unwrap();
+        });
     }
 }
 
@@ -574,7 +561,7 @@ mod bounded_0 {
         let (s1, r1) = bounded(0);
         let (s2, r2) = bounded(0);
         scope(|scope| {
-            scope.spawn(|_| {
+            scope.spawn(|| {
                 while r1.recv().is_ok() {
                     for i in 0..steps {
                         s.send(i as i32).unwrap();
@@ -591,8 +578,7 @@ mod bounded_0 {
                 r2.recv().unwrap();
             });
             drop(s1);
-        })
-        .unwrap();
+        });
     }
 
     #[bench]
@@ -605,7 +591,7 @@ mod bounded_0 {
         let (s2, r2) = bounded(0);
         scope(|scope| {
             for _ in 0..threads {
-                scope.spawn(|_| {
+                scope.spawn(|| {
                     while r1.recv().is_ok() {
                         for _ in 0..steps {
                             r.recv().unwrap();
@@ -627,8 +613,7 @@ mod bounded_0 {
                 }
             });
             drop(s1);
-        })
-        .unwrap();
+        });
     }
 
     #[bench]
@@ -641,7 +626,7 @@ mod bounded_0 {
         let (s2, r2) = bounded(0);
         scope(|scope| {
             for _ in 0..threads {
-                scope.spawn(|_| {
+                scope.spawn(|| {
                     while r1.recv().is_ok() {
                         for i in 0..steps {
                             s.send(i as i32).unwrap();
@@ -663,8 +648,7 @@ mod bounded_0 {
                 }
             });
             drop(s1);
-        })
-        .unwrap();
+        });
     }
 
     #[bench]
@@ -677,7 +661,7 @@ mod bounded_0 {
         let (s2, r2) = bounded(0);
         scope(|scope| {
             for _ in 0..threads / 2 {
-                scope.spawn(|_| {
+                scope.spawn(|| {
                     while r1.recv().is_ok() {
                         for i in 0..steps {
                             s.send(i as i32).unwrap();
@@ -687,7 +671,7 @@ mod bounded_0 {
                 });
             }
             for _ in 0..threads / 2 {
-                scope.spawn(|_| {
+                scope.spawn(|| {
                     while r1.recv().is_ok() {
                         for _ in 0..steps {
                             r.recv().unwrap();
@@ -706,7 +690,6 @@ mod bounded_0 {
                 }
             });
             drop(s1);
-        })
-        .unwrap();
+        });
     }
 }

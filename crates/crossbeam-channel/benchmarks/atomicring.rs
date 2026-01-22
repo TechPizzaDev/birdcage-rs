@@ -28,7 +28,7 @@ fn spsc(cap: usize) {
     let q = AtomicRingBuffer::with_capacity(cap);
 
     crossbeam::scope(|scope| {
-        scope.spawn(|_| {
+        scope.spawn(|| {
             for i in 0..MESSAGES {
                 loop {
                     if q.try_push(message::new(i)).is_ok() {
@@ -58,7 +58,7 @@ fn mpsc(cap: usize) {
 
     crossbeam::scope(|scope| {
         for _ in 0..THREADS {
-            scope.spawn(|_| {
+            scope.spawn(|| {
                 for i in 0..MESSAGES / THREADS {
                     loop {
                         if q.try_push(message::new(i)).is_ok() {
@@ -89,7 +89,7 @@ fn mpmc(cap: usize) {
 
     crossbeam::scope(|scope| {
         for _ in 0..THREADS {
-            scope.spawn(|_| {
+            scope.spawn(|| {
                 for i in 0..MESSAGES / THREADS {
                     loop {
                         if q.try_push(message::new(i)).is_ok() {
@@ -102,7 +102,7 @@ fn mpmc(cap: usize) {
             });
         }
         for _ in 0..THREADS {
-            scope.spawn(|_| {
+            scope.spawn(|| {
                 for _ in 0..MESSAGES / THREADS {
                     loop {
                         if q.try_pop().is_none() {

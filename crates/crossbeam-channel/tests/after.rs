@@ -8,7 +8,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use crossbeam_channel::{after, select, Select, TryRecvError};
-use crossbeam_utils::thread::scope;
+use std::thread::scope;
 
 fn ms(ms: u64) -> Duration {
     Duration::from_millis(ms)
@@ -134,20 +134,19 @@ fn recv_two() {
     let r2 = after(ms(50));
 
     scope(|scope| {
-        scope.spawn(|_| {
+        scope.spawn(|| {
             select! {
                 recv(r1) -> _ => {}
                 recv(r2) -> _ => {}
             }
         });
-        scope.spawn(|_| {
+        scope.spawn(|| {
             select! {
                 recv(r1) -> _ => {}
                 recv(r2) -> _ => {}
             }
         });
-    })
-    .unwrap();
+    });
 }
 
 #[test]
@@ -195,7 +194,7 @@ fn select() {
 
     scope(|scope| {
         for _ in 0..THREADS {
-            scope.spawn(|_| {
+            scope.spawn(|| {
                 let v: Vec<&_> = v.iter().collect();
 
                 loop {
@@ -220,8 +219,7 @@ fn select() {
                 }
             });
         }
-    })
-    .unwrap();
+    });
 
     assert_eq!(hits.load(Ordering::SeqCst), COUNT);
 }
@@ -239,7 +237,7 @@ fn ready() {
 
     scope(|scope| {
         for _ in 0..THREADS {
-            scope.spawn(|_| {
+            scope.spawn(|| {
                 let v: Vec<&_> = v.iter().collect();
 
                 loop {
@@ -263,8 +261,7 @@ fn ready() {
                 }
             });
         }
-    })
-    .unwrap();
+    });
 
     assert_eq!(hits.load(Ordering::SeqCst), COUNT);
 }
@@ -280,7 +277,7 @@ fn stress_clone() {
 
         scope(|scope| {
             for _ in 0..THREADS {
-                scope.spawn(|_| {
+                scope.spawn(|| {
                     let r = r.clone();
                     let _ = r.try_recv();
 
@@ -290,8 +287,7 @@ fn stress_clone() {
                     }
                 });
             }
-        })
-        .unwrap();
+        });
     }
 }
 

@@ -3,10 +3,10 @@
 #![cfg(not(miri))] // Miri detects that this test is buggy: the destructor of `FOO` uses `std::thread::current()`!
 
 use std::thread;
+use std::thread::scope;
 use std::time::Duration;
 
 use crossbeam_channel::{select, unbounded};
-use crossbeam_utils::thread::scope;
 
 fn ms(ms: u64) -> Duration {
     Duration::from_millis(ms)
@@ -36,7 +36,7 @@ fn use_while_exiting() {
     let (s, r) = unbounded::<()>();
 
     scope(|scope| {
-        scope.spawn(|_| {
+        scope.spawn(|| {
             // First initialize `FOO`, then the thread-locals related to crossbeam-channel.
             FOO.with(|_| ());
             r.recv().unwrap();
@@ -44,10 +44,9 @@ fn use_while_exiting() {
             // `FOO` is dropped last.
         });
 
-        scope.spawn(|_| {
+        scope.spawn(|| {
             thread::sleep(ms(100));
             s.send(()).unwrap();
         });
-    })
-    .unwrap();
+    });
 }

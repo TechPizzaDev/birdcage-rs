@@ -66,7 +66,7 @@ fn spsc_unbounded() {
     let (tx, rx) = flume::unbounded();
 
     crossbeam::scope(|scope| {
-        scope.spawn(move |_| {
+        scope.spawn(move || {
             for i in 0..MESSAGES {
                 tx.send(message::new(i)).unwrap();
             }
@@ -83,7 +83,7 @@ fn spsc_bounded(cap: usize) {
     let (tx, rx) = flume::bounded(cap);
 
     crossbeam::scope(|scope| {
-        scope.spawn(move |_| {
+        scope.spawn(move || {
             for i in 0..MESSAGES {
                 tx.send(message::new(i)).unwrap();
             }
@@ -102,7 +102,7 @@ fn mpsc_unbounded() {
     crossbeam::scope(|scope| {
         for _ in 0..THREADS {
             let tx = tx.clone();
-            scope.spawn(move |_| {
+            scope.spawn(move || {
                 for i in 0..MESSAGES / THREADS {
                     tx.send(message::new(i)).unwrap();
                 }
@@ -122,7 +122,7 @@ fn mpsc_bounded(cap: usize) {
     crossbeam::scope(|scope| {
         for _ in 0..THREADS {
             let tx = tx.clone();
-            scope.spawn(move |_| {
+            scope.spawn(move || {
                 for i in 0..MESSAGES / THREADS {
                     tx.send(message::new(i)).unwrap();
                 }

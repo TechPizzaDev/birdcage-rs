@@ -68,7 +68,7 @@ fn spsc_async() {
     let (tx, rx) = mpsc::channel();
 
     crossbeam::scope(|scope| {
-        scope.spawn(move |_| {
+        scope.spawn(move || {
             for i in 0..MESSAGES {
                 tx.send(message::new(i)).unwrap();
             }
@@ -85,7 +85,7 @@ fn spsc_sync(cap: usize) {
     let (tx, rx) = mpsc::sync_channel(cap);
 
     crossbeam::scope(|scope| {
-        scope.spawn(move |_| {
+        scope.spawn(move || {
             for i in 0..MESSAGES {
                 tx.send(message::new(i)).unwrap();
             }
@@ -104,7 +104,7 @@ fn mpsc_async() {
     crossbeam::scope(|scope| {
         for _ in 0..THREADS {
             let tx = tx.clone();
-            scope.spawn(move |_| {
+            scope.spawn(move || {
                 for i in 0..MESSAGES / THREADS {
                     tx.send(message::new(i)).unwrap();
                 }
@@ -124,7 +124,7 @@ fn mpsc_sync(cap: usize) {
     crossbeam::scope(|scope| {
         for _ in 0..THREADS {
             let tx = tx.clone();
-            scope.spawn(move |_| {
+            scope.spawn(move || {
                 for i in 0..MESSAGES / THREADS {
                     tx.send(message::new(i)).unwrap();
                 }

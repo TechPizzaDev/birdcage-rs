@@ -2,7 +2,6 @@ use std::thread::sleep;
 use std::time::Duration;
 
 use crossbeam_utils::sync::{Parker, UnparkReason};
-use crossbeam_utils::thread;
 
 #[test]
 fn park_timeout_unpark_before() {
@@ -33,8 +32,8 @@ fn park_timeout_unpark_called_other_thread() {
         let p = Parker::new();
         let u = p.unparker().clone();
 
-        thread::scope(|scope| {
-            scope.spawn(move |_| {
+        std::thread::scope(|scope| {
+            scope.spawn(move || {
                 sleep(Duration::from_millis(50));
                 u.unpark();
             });
@@ -43,7 +42,6 @@ fn park_timeout_unpark_called_other_thread() {
                 p.park_timeout(Duration::from_millis(u32::MAX as u64)),
                 UnparkReason::Unparked,
             );
-        })
-        .unwrap();
+        });
     }
 }

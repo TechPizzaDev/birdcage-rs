@@ -22,7 +22,7 @@ fn spsc() {
     let q = SegQueue::new();
 
     crossbeam::scope(|scope| {
-        scope.spawn(|_| {
+        scope.spawn(|| {
             for i in 0..MESSAGES {
                 q.push(message::new(i));
             }
@@ -46,7 +46,7 @@ fn mpsc() {
 
     crossbeam::scope(|scope| {
         for _ in 0..THREADS {
-            scope.spawn(|_| {
+            scope.spawn(|| {
                 for i in 0..MESSAGES / THREADS {
                     q.push(message::new(i));
                 }
@@ -71,7 +71,7 @@ fn mpmc() {
 
     crossbeam::scope(|scope| {
         for _ in 0..THREADS {
-            scope.spawn(|_| {
+            scope.spawn(|| {
                 for i in 0..MESSAGES / THREADS {
                     q.push(message::new(i));
                 }
@@ -79,7 +79,7 @@ fn mpmc() {
         }
 
         for _ in 0..THREADS {
-            scope.spawn(|_| {
+            scope.spawn(|| {
                 for _ in 0..MESSAGES / THREADS {
                     loop {
                         if q.pop().is_none() {

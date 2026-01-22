@@ -4,12 +4,12 @@ use std::any::Any;
 use std::sync::atomic::AtomicUsize;
 use std::sync::atomic::Ordering;
 use std::thread;
+use std::thread::scope;
 use std::time::Duration;
 
 use crossbeam_channel::{select, unbounded, Receiver};
 use crossbeam_channel::{RecvError, RecvTimeoutError, TryRecvError};
 use crossbeam_channel::{SendError, SendTimeoutError, TrySendError};
-use crossbeam_utils::thread::scope;
 
 fn ms(ms: u64) -> Duration {
     Duration::from_millis(ms)
@@ -71,19 +71,18 @@ fn try_recv() {
     let (s, r) = unbounded();
 
     scope(|scope| {
-        scope.spawn(move |_| {
+        scope.spawn(move || {
             assert_eq!(r.try_recv(), Err(TryRecvError::Empty));
             thread::sleep(ms(1500));
             assert_eq!(r.try_recv(), Ok(7));
             thread::sleep(ms(500));
             assert_eq!(r.try_recv(), Err(TryRecvError::Disconnected));
         });
-        scope.spawn(move |_| {
+        scope.spawn(move || {
             thread::sleep(ms(1000));
             s.send(7).unwrap();
         });
-    })
-    .unwrap();
+    });
 }
 
 #[test]
@@ -91,7 +90,7 @@ fn recv() {
     let (s, r) = unbounded();
 
     scope(|scope| {
-        scope.spawn(move |_| {
+        scope.spawn(move || {
             assert_eq!(r.recv(), Ok(7));
             thread::sleep(ms(1000));
             assert_eq!(r.recv(), Ok(8));
@@ -99,14 +98,13 @@ fn recv() {
             assert_eq!(r.recv(), Ok(9));
             assert_eq!(r.recv(), Err(RecvError));
         });
-        scope.spawn(move |_| {
+        scope.spawn(move || {
             thread::sleep(ms(1500));
             s.send(7).unwrap();
             s.send(8).unwrap();
             s.send(9).unwrap();
         });
-    })
-    .unwrap();
+    });
 }
 
 #[test]
@@ -114,7 +112,7 @@ fn recv_timeout() {
     let (s, r) = unbounded::<i32>();
 
     scope(|scope| {
-        scope.spawn(move |_| {
+        scope.spawn(move || {
             assert_eq!(r.recv_timeout(ms(1000)), Err(RecvTimeoutError::Timeout));
             assert_eq!(r.recv_timeout(ms(1000)), Ok(7));
             assert_eq!(
@@ -122,12 +120,11 @@ fn recv_timeout() {
                 Err(RecvTimeoutError::Disconnected)
             );
         });
-        scope.spawn(move |_| {
+        scope.spawn(move || {
             thread::sleep(ms(1500));
             s.send(7).unwrap();
         });
-    })
-    .unwrap();
+    });
 }
 
 #[test]
@@ -241,15 +238,14 @@ fn disconnect_wakes_receiver() {
     let (s, r) = unbounded::<()>();
 
     scope(|scope| {
-        scope.spawn(move |_| {
+        scope.spawn(move || {
             assert_eq!(r.recv(), Err(RecvError));
         });
-        scope.spawn(move |_| {
+        scope.spawn(move || {
             thread::sleep(ms(1000));
             drop(s);
         });
-    })
-    .unwrap();
+    });
 }
 
 #[test]
@@ -262,19 +258,18 @@ fn spsc() {
     let (s, r) = unbounded();
 
     scope(|scope| {
-        scope.spawn(move |_| {
+        scope.spawn(move || {
             for i in 0..COUNT {
                 assert_eq!(r.recv(), Ok(i));
             }
             assert_eq!(r.recv(), Err(RecvError));
         });
-        scope.spawn(move |_| {
+        scope.spawn(move || {
             for i in 0..COUNT {
                 s.send(i).unwrap();
             }
         });
-    })
-    .unwrap();
+    });
 }
 
 #[test]
@@ -290,7 +285,7 @@ fn mpmc() {
 
     scope(|scope| {
         for _ in 0..THREADS {
-            scope.spawn(|_| {
+            scope.spawn(|| {
                 for _ in 0..COUNT {
                     let n = r.recv().unwrap();
                     v[n].fetch_add(1, Ordering::SeqCst);
@@ -298,14 +293,13 @@ fn mpmc() {
             });
         }
         for _ in 0..THREADS {
-            scope.spawn(|_| {
+            scope.spawn(|| {
                 for i in 0..COUNT {
                     s.send(i).unwrap();
                 }
             });
         }
-    })
-    .unwrap();
+    });
 
     assert_eq!(r.try_recv(), Err(TryRecvError::Empty));
 
@@ -325,10 +319,9 @@ fn stress_oneshot() {
         let (s, r) = unbounded();
 
         scope(|scope| {
-            scope.spawn(|_| r.recv().unwrap());
-            scope.spawn(|_| s.send(0).unwrap());
-        })
-        .unwrap();
+            scope.spawn(|| r.recv().unwrap());
+            scope.spawn(|| s.send(0).unwrap());
+        });
     }
 }
 
@@ -343,7 +336,7 @@ fn stress_iter() {
     let (response_s, response_r) = unbounded();
 
     scope(|scope| {
-        scope.spawn(move |_| {
+        scope.spawn(move || {
             let mut count = 0;
             loop {
                 for x in response_r.try_iter() {
@@ -361,8 +354,7 @@ fn stress_iter() {
                 break;
             }
         }
-    })
-    .unwrap();
+    });
 }
 
 #[test]
@@ -372,7 +364,7 @@ fn stress_timeout_two_threads() {
     let (s, r) = unbounded();
 
     scope(|scope| {
-        scope.spawn(|_| {
+        scope.spawn(|| {
             for i in 0..COUNT {
                 if i % 2 == 0 {
                     thread::sleep(ms(50));
@@ -381,7 +373,7 @@ fn stress_timeout_two_threads() {
             }
         });
 
-        scope.spawn(|_| {
+        scope.spawn(|| {
             for i in 0..COUNT {
                 if i % 2 == 0 {
                     thread::sleep(ms(50));
@@ -394,8 +386,7 @@ fn stress_timeout_two_threads() {
                 }
             }
         });
-    })
-    .unwrap();
+    });
 }
 
 #[test]
@@ -430,19 +421,18 @@ fn drops() {
         let (s, r) = unbounded::<DropCounter>();
 
         scope(|scope| {
-            scope.spawn(|_| {
+            scope.spawn(|| {
                 for _ in 0..steps {
                     r.recv().unwrap();
                 }
             });
 
-            scope.spawn(|_| {
+            scope.spawn(|| {
                 for _ in 0..steps {
                     s.send(DropCounter).unwrap();
                 }
             });
-        })
-        .unwrap();
+        });
 
         for _ in 0..additional {
             s.try_send(DropCounter).unwrap();
@@ -467,15 +457,14 @@ fn linearizable() {
 
     scope(|scope| {
         for _ in 0..THREADS {
-            scope.spawn(|_| {
+            scope.spawn(|| {
                 for _ in 0..COUNT {
                     s.send(0).unwrap();
                     r.try_recv().unwrap();
                 }
             });
         }
-    })
-    .unwrap();
+    });
 }
 
 #[test]
@@ -551,7 +540,7 @@ fn channel_through_channel() {
     let (s, r) = unbounded::<T>();
 
     scope(|scope| {
-        scope.spawn(move |_| {
+        scope.spawn(move || {
             let mut s = s;
 
             for _ in 0..COUNT {
@@ -563,7 +552,7 @@ fn channel_through_channel() {
             }
         });
 
-        scope.spawn(move |_| {
+        scope.spawn(move || {
             let mut r = r;
 
             for _ in 0..COUNT {
@@ -576,8 +565,7 @@ fn channel_through_channel() {
                     .unwrap()
             }
         });
-    })
-    .unwrap();
+    });
 }
 
 // If `Block` is created on the stack, the array of slots will multiply this `BigStruct` and

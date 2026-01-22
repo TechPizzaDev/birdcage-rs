@@ -25,7 +25,7 @@ fn spsc() {
     let (mut tx, mut rx) = channel::spsc::create();
 
     crossbeam::scope(|scope| {
-        scope.spawn(|_| {
+        scope.spawn(|| {
             for i in 0..MESSAGES {
                 tx.send(message::new(i)).unwrap();
             }
@@ -45,7 +45,7 @@ fn mpsc() {
 
     crossbeam::scope(|scope| {
         for _ in 0..THREADS {
-            scope.spawn(|_| {
+            scope.spawn(|| {
                 for i in 0..MESSAGES / THREADS {
                     tx.send(message::new(i)).unwrap();
                 }
@@ -66,7 +66,7 @@ fn mpmc() {
 
     crossbeam::scope(|scope| {
         for _ in 0..THREADS {
-            scope.spawn(|_| {
+            scope.spawn(|| {
                 for i in 0..MESSAGES / THREADS {
                     tx.send(message::new(i)).unwrap();
                 }
@@ -74,7 +74,7 @@ fn mpmc() {
         }
 
         for _ in 0..THREADS {
-            scope.spawn(|_| {
+            scope.spawn(|| {
                 for _ in 0..MESSAGES / THREADS {
                     while rx.recv().is_err() {
                         thread::yield_now();
