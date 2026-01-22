@@ -2,8 +2,8 @@
 
 use std::cell::Cell;
 use std::ptr;
-use std::sync::atomic::{AtomicPtr, AtomicUsize, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicPtr, AtomicUsize, Ordering};
 use std::thread::{self, Thread, ThreadId};
 use std::time::Instant;
 
@@ -68,12 +68,14 @@ impl Context {
     /// Creates a new `Context`.
     #[cold]
     fn new() -> Self {
+        let thread = thread::current();
+        let thread_id = thread.id();
         Self {
             inner: Arc::new(Inner {
                 select: AtomicUsize::new(Selected::Waiting.into()),
                 packet: AtomicPtr::new(ptr::null_mut()),
-                thread: thread::current(),
-                thread_id: thread::current().id(),
+                thread,
+                thread_id,
             }),
         }
     }
@@ -92,16 +94,15 @@ impl Context {
     /// On failure, the previously selected operation is returned.
     #[inline]
     pub fn try_select(&self, select: Selected) -> Result<(), Selected> {
-        self.inner
-            .select
-            .compare_exchange(
-                Selected::Waiting.into(),
-                select.into(),
-                Ordering::AcqRel,
-                Ordering::Acquire,
-            )
-            .map(|_| ())
-            .map_err(|e| e.into())
+        match self.inner.select.compare_exchange(
+            Selected::Waiting.into(),
+            select.into(),
+            Ordering::AcqRel,
+            Ordering::Acquire,
+        ) {
+            Ok(_) => Ok(()),
+            Err(e) => Err(e.into()),
+        }
     }
 
     /// Returns the selected operation.

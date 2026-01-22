@@ -250,9 +250,7 @@ impl<T> Channel<T> {
             drop(inner);
 
             // Block the current thread.
-            let sel = cx.wait_until(deadline);
-
-            match sel {
+            match cx.wait_until(deadline) {
                 Selected::Waiting => unreachable!(),
                 Selected::Aborted => {
                     self.inner.lock().unwrap().senders.unregister(oper).unwrap();
@@ -321,9 +319,7 @@ impl<T> Channel<T> {
             drop(inner);
 
             // Block the current thread.
-            let sel = cx.wait_until(deadline);
-
-            match sel {
+            match cx.wait_until(deadline) {
                 Selected::Waiting => unreachable!(),
                 Selected::Aborted => {
                     self.inner
@@ -369,6 +365,7 @@ impl<T> Channel<T> {
     }
 
     /// Returns the current number of messages inside the channel.
+    #[inline]
     pub(crate) fn len(&self) -> usize {
         0
     }
@@ -386,11 +383,13 @@ impl<T> Channel<T> {
     }
 
     /// Returns `true` if the channel is empty.
+    #[inline]
     pub(crate) fn is_empty(&self) -> bool {
         true
     }
 
     /// Returns `true` if the channel is full.
+    #[inline]
     pub(crate) fn is_full(&self) -> bool {
         true
     }

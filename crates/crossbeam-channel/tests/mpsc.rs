@@ -91,6 +91,7 @@ impl<T> Receiver<T> {
     fn recv_timeout(&self, timeout: Duration) -> Result<T, RecvTimeoutError> {
         self.inner.recv_timeout(timeout).map_err(|err| match err {
             cc::RecvTimeoutError::Timeout => RecvTimeoutError::Timeout,
+            cc::RecvTimeoutError::Semaphore => unreachable!(),
             cc::RecvTimeoutError::Disconnected => RecvTimeoutError::Disconnected,
         })
     }

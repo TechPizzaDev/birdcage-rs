@@ -826,8 +826,8 @@ impl<T> Receiver<T> {
     /// ```
     pub fn recv(&self) -> Result<T, RecvError> {
         match &self.flavor {
-            ReceiverFlavor::Array(chan) => chan.recv(None),
-            ReceiverFlavor::List(chan) => chan.recv(None),
+            ReceiverFlavor::Array(chan) => chan.recv(None, None),
+            ReceiverFlavor::List(chan) => chan.recv(None, None),
             ReceiverFlavor::Zero(chan) => chan.recv(None),
             ReceiverFlavor::At(chan) => {
                 let msg = chan.recv(None);
@@ -937,8 +937,8 @@ impl<T> Receiver<T> {
     /// ```
     pub fn recv_deadline(&self, deadline: Instant) -> Result<T, RecvTimeoutError> {
         match &self.flavor {
-            ReceiverFlavor::Array(chan) => chan.recv(Some(deadline)),
-            ReceiverFlavor::List(chan) => chan.recv(Some(deadline)),
+            ReceiverFlavor::Array(chan) => chan.recv(Some(deadline), None),
+            ReceiverFlavor::List(chan) => chan.recv(Some(deadline), None),
             ReceiverFlavor::Zero(chan) => chan.recv(Some(deadline)),
             ReceiverFlavor::At(chan) => {
                 let msg = chan.recv(Some(deadline));
@@ -959,6 +959,17 @@ impl<T> Receiver<T> {
                 }
             }
             ReceiverFlavor::Never(chan) => chan.recv(Some(deadline)),
+        }
+    }
+
+    pub fn recv_semaphore(&self, count: usize) -> Result<T, RecvTimeoutError> {
+        match &self.flavor {
+            ReceiverFlavor::Array(chan) => chan.recv(None, Some(count)),
+            ReceiverFlavor::List(chan) => chan.recv(None, Some(count)),
+            ReceiverFlavor::Zero(_chan) => todo!(),
+            ReceiverFlavor::At(_chan) => todo!(),
+            ReceiverFlavor::Tick(_chan) => todo!(),
+            ReceiverFlavor::Never(_chan) => todo!(),
         }
     }
 

@@ -458,7 +458,11 @@ impl<T> Channel<T> {
     }
 
     /// Receives a message from the channel.
-    pub(crate) fn recv(&self, deadline: Option<Instant>) -> Result<T, RecvTimeoutError> {
+    pub(crate) fn recv(
+        &self,
+        deadline: Option<Instant>,
+        semaphore: Option<usize>,
+    ) -> Result<T, RecvTimeoutError> {
         let token = &mut Token::default();
         loop {
             // Try receiving a message several times.
@@ -517,31 +521,33 @@ impl<T> Channel<T> {
             let mut head = self.head.index.load(Ordering::SeqCst);
 
             // If the tail index didn't change, we've got consistent indices to work with.
-            if self.tail.index.load(Ordering::SeqCst) == tail {
-                // Erase the lower bits.
-                tail &= !((1 << SHIFT) - 1);
-                head &= !((1 << SHIFT) - 1);
-
-                // Fix up indices if they fall onto block ends.
-                if (tail >> SHIFT) & (LAP - 1) == LAP - 1 {
-                    tail = tail.wrapping_add(1 << SHIFT);
-                }
-                if (head >> SHIFT) & (LAP - 1) == LAP - 1 {
-                    head = head.wrapping_add(1 << SHIFT);
-                }
-
-                // Rotate indices so that head falls into the first block.
-                let lap = (head >> SHIFT) / LAP;
-                tail = tail.wrapping_sub((lap * LAP) << SHIFT);
-                head = head.wrapping_sub((lap * LAP) << SHIFT);
-
-                // Remove the lower bits.
-                tail >>= SHIFT;
-                head >>= SHIFT;
-
-                // Return the difference minus the number of blocks between tail and head.
-                return tail - head - tail / LAP;
+            if self.tail.index.load(Ordering::SeqCst) != tail {
+                continue;
             }
+
+            // Erase the lower bits.
+            tail &= !((1 << SHIFT) - 1);
+            head &= !((1 << SHIFT) - 1);
+
+            // Fix up indices if they fall onto block ends.
+            if (tail >> SHIFT) & (LAP - 1) == LAP - 1 {
+                tail = tail.wrapping_add(1 << SHIFT);
+            }
+            if (head >> SHIFT) & (LAP - 1) == LAP - 1 {
+                head = head.wrapping_add(1 << SHIFT);
+            }
+
+            // Rotate indices so that head falls into the first block.
+            let lap = (head >> SHIFT) / LAP;
+            tail = tail.wrapping_sub((lap * LAP) << SHIFT);
+            head = head.wrapping_sub((lap * LAP) << SHIFT);
+
+            // Remove the lower bits.
+            tail >>= SHIFT;
+            head >>= SHIFT;
+
+            // Return the difference minus the number of blocks between tail and head.
+            return tail - head - tail / LAP;
         }
     }
 
@@ -654,11 +660,13 @@ impl<T> Channel<T> {
     }
 
     /// Returns `true` if the channel is disconnected.
+    #[inline]
     pub(crate) fn is_disconnected(&self) -> bool {
         self.tail.index.load(Ordering::SeqCst) & MARK_BIT != 0
     }
 
     /// Returns `true` if the channel is empty.
+    #[inline]
     pub(crate) fn is_empty(&self) -> bool {
         let head = self.head.index.load(Ordering::SeqCst);
         let tail = self.tail.index.load(Ordering::SeqCst);
@@ -666,6 +674,7 @@ impl<T> Channel<T> {
     }
 
     /// Returns `true` if the channel is full.
+    #[inline]
     pub(crate) fn is_full(&self) -> bool {
         false
     }
@@ -685,7 +694,6 @@ impl<T> Drop for Channel<T> {
             // Drop all messages between head and tail and deallocate the heap-allocated blocks.
             while head != tail {
                 let offset = (head >> SHIFT) % LAP;
-
                 if offset < BLOCK_CAP {
                     // Drop the message in the slot.
                     let slot = (*block).slots.get_unchecked(offset);
@@ -724,7 +732,7 @@ impl<T> SelectHandle for Receiver<'_, T> {
     }
 
     fn register(&self, oper: Operation, cx: &Context) -> bool {
-        self.0.receivers.register(oper, cx);
+        self.0.receivers.register(oper, cx, None);
         self.is_ready()
     }
 

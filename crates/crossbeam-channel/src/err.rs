@@ -79,7 +79,10 @@ pub enum RecvTimeoutError {
     /// available to send a message and the operation timed out.
     Timeout,
 
-    /// The message could not be received because the channel is empty and disconnected.
+    /// A message could not be received because the channel has reached the requested amount of concurrent waiters.
+    Semaphore,
+
+    /// A message could not be received because the channel is empty and disconnected.
     Disconnected,
 }
 
@@ -310,6 +313,7 @@ impl fmt::Display for RecvTimeoutError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match *self {
             Self::Timeout => "timed out waiting on receive operation".fmt(f),
+            Self::Semaphore => "waiter count is equal to semaphore count".fmt(f),
             Self::Disconnected => "channel is empty and disconnected".fmt(f),
         }
     }

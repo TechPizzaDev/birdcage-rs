@@ -358,7 +358,7 @@ impl<T> Channel<T> {
             Context::with(|cx| {
                 // Prepare for blocking until a receiver wakes us up.
                 let oper = Operation::hook(token);
-                self.senders.register(oper, cx);
+                self.senders.register(oper, cx, None);
 
                 // Has the channel become ready just now?
                 if !self.is_full() || self.is_disconnected() {
@@ -366,9 +366,7 @@ impl<T> Channel<T> {
                 }
 
                 // Block the current thread.
-                let sel = cx.wait_until(deadline);
-
-                match sel {
+                match cx.wait_until(deadline) {
                     Selected::Waiting => unreachable!(),
                     Selected::Aborted | Selected::Disconnected => {
                         self.senders.unregister(oper).unwrap();
@@ -391,7 +389,11 @@ impl<T> Channel<T> {
     }
 
     /// Receives a message from the channel.
-    pub(crate) fn recv(&self, deadline: Option<Instant>) -> Result<T, RecvTimeoutError> {
+    pub(crate) fn recv(
+        &self,
+        deadline: Option<Instant>,
+        semaphore: Option<usize>,
+    ) -> Result<T, RecvTimeoutError> {
         let token = &mut Token::default();
         loop {
             // Try receiving a message several times.
@@ -418,7 +420,9 @@ impl<T> Channel<T> {
             Context::with(|cx| {
                 // Prepare for blocking until a sender wakes us up.
                 let oper = Operation::hook(token);
-                self.receivers.register(oper, cx);
+                if !self.receivers.register(oper, cx, semaphore) {
+                    return Err(RecvTimeoutError::Semaphore);
+                }
 
                 // Has the channel become ready just now?
                 if !self.is_empty() || self.is_disconnected() {
@@ -426,9 +430,7 @@ impl<T> Channel<T> {
                 }
 
                 // Block the current thread.
-                let sel = cx.wait_until(deadline);
-
-                match sel {
+                match cx.wait_until(deadline) {
                     Selected::Waiting => unreachable!(),
                     Selected::Aborted | Selected::Disconnected => {
                         self.receivers.unregister(oper).unwrap();
@@ -437,7 +439,8 @@ impl<T> Channel<T> {
                     }
                     Selected::Operation(_) => {}
                 }
-            });
+                Ok(())
+            })?;
         }
     }
 
@@ -580,7 +583,7 @@ impl<T> SelectHandle for Receiver<'_, T> {
     }
 
     fn register(&self, oper: Operation, cx: &Context) -> bool {
-        self.0.receivers.register(oper, cx);
+        self.0.receivers.register(oper, cx, None);
         self.is_ready()
     }
 
@@ -616,7 +619,7 @@ impl<T> SelectHandle for Sender<'_, T> {
     }
 
     fn register(&self, oper: Operation, cx: &Context) -> bool {
-        self.0.senders.register(oper, cx);
+        self.0.senders.register(oper, cx, None);
         self.is_ready()
     }
 

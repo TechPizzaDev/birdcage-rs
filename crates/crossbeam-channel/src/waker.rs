@@ -1,8 +1,8 @@
 //! Waking mechanism for threads blocked on channel operations.
 
 use std::ptr;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::{self, ThreadId};
 use std::vec::Vec;
 
@@ -60,7 +60,6 @@ impl Waker {
     }
 
     /// Unregisters a select operation.
-    #[inline]
     pub(crate) fn unregister(&mut self, oper: Operation) -> Option<Entry> {
         if let Some((i, _)) = self
             .selectors
@@ -76,34 +75,31 @@ impl Waker {
     }
 
     /// Attempts to find another thread's entry, select the operation, and wake it up.
-    #[inline]
     pub(crate) fn try_select(&mut self) -> Option<Entry> {
         if self.selectors.is_empty() {
-            None
-        } else {
-            let thread_id = current_thread_id();
-
-            self.selectors
-                .iter()
-                .position(|selector| {
-                    // Does the entry belong to a different thread?
-                    selector.cx.thread_id() != thread_id
-                        && selector // Try selecting this operation.
-                            .cx
-                            .try_select(Selected::Operation(selector.oper))
-                            .is_ok()
-                        && {
-                            // Provide the packet.
-                            selector.cx.store_packet(selector.packet);
-                            // Wake the thread up.
-                            selector.cx.unpark();
-                            true
-                        }
-                })
-                // Remove the entry from the queue to keep it clean and improve
-                // performance.
-                .map(|pos| self.selectors.remove(pos))
+            return None;
         }
+        let thread_id = current_thread_id();
+
+        self.selectors
+            .iter()
+            .position(|selector| {
+                // Does the entry belong to a different thread?
+                selector.cx.thread_id() != thread_id
+                    && selector // Try selecting this operation.
+                        .cx
+                        .try_select(Selected::Operation(selector.oper))
+                        .is_ok()
+                    && {
+                        // Provide the packet.
+                        selector.cx.store_packet(selector.packet);
+                        // Wake the thread up.
+                        selector.cx.unpark();
+                        true
+                    }
+            })
+            // Remove the entry from the queue to keep it clean and improve performance.
+            .map(|pos| self.selectors.remove(pos))
     }
 
     /// Returns `true` if there is an entry which can be selected by the current thread.
@@ -131,13 +127,11 @@ impl Waker {
     }
 
     /// Unregisters an operation waiting to be ready.
-    #[inline]
     pub(crate) fn unwatch(&mut self, oper: Operation) {
         self.observers.retain(|e| e.oper != oper);
     }
 
     /// Notifies all operations waiting to be ready.
-    #[inline]
     pub(crate) fn notify(&mut self) {
         for entry in self.observers.drain(..) {
             if entry.cx.try_select(Selected::Operation(entry.oper)).is_ok() {
@@ -147,7 +141,6 @@ impl Waker {
     }
 
     /// Notifies all registered operations that the channel is disconnected.
-    #[inline]
     pub(crate) fn disconnect(&mut self) {
         for entry in self.selectors.iter() {
             if entry.cx.try_select(Selected::Disconnected).is_ok() {
@@ -195,9 +188,23 @@ impl SyncWaker {
 
     /// Registers the current thread with an operation.
     #[inline]
-    pub(crate) fn register(&self, oper: Operation, cx: &Context) {
+    pub(crate) fn register(
+        &self,
+        oper: Operation,
+        cx: &Context,
+        semaphore: Option<usize>,
+    ) -> bool {
         let mut inner = self.inner.lock().unwrap();
+        if semaphore == Some(inner.selectors.len() + 1) {
+            return false;
+        }
         inner.register(oper, cx);
+        self.update_empty_flag(&inner);
+        true
+    }
+
+    #[inline]
+    fn update_empty_flag(&self, inner: &Waker) {
         self.is_empty.store(
             inner.selectors.is_empty() && inner.observers.is_empty(),
             Ordering::SeqCst,
@@ -209,10 +216,7 @@ impl SyncWaker {
     pub(crate) fn unregister(&self, oper: Operation) -> Option<Entry> {
         let mut inner = self.inner.lock().unwrap();
         let entry = inner.unregister(oper);
-        self.is_empty.store(
-            inner.selectors.is_empty() && inner.observers.is_empty(),
-            Ordering::SeqCst,
-        );
+        self.update_empty_flag(&inner);
         entry
     }
 
@@ -224,45 +228,30 @@ impl SyncWaker {
             if !self.is_empty.load(Ordering::SeqCst) {
                 inner.try_select();
                 inner.notify();
-                self.is_empty.store(
-                    inner.selectors.is_empty() && inner.observers.is_empty(),
-                    Ordering::SeqCst,
-                );
+                self.update_empty_flag(&inner);
             }
         }
     }
 
     /// Registers an operation waiting to be ready.
-    #[inline]
     pub(crate) fn watch(&self, oper: Operation, cx: &Context) {
         let mut inner = self.inner.lock().unwrap();
         inner.watch(oper, cx);
-        self.is_empty.store(
-            inner.selectors.is_empty() && inner.observers.is_empty(),
-            Ordering::SeqCst,
-        );
+        self.update_empty_flag(&inner);
     }
 
     /// Unregisters an operation waiting to be ready.
-    #[inline]
     pub(crate) fn unwatch(&self, oper: Operation) {
         let mut inner = self.inner.lock().unwrap();
         inner.unwatch(oper);
-        self.is_empty.store(
-            inner.selectors.is_empty() && inner.observers.is_empty(),
-            Ordering::SeqCst,
-        );
+        self.update_empty_flag(&inner);
     }
 
     /// Notifies all threads that the channel is disconnected.
-    #[inline]
     pub(crate) fn disconnect(&self) {
         let mut inner = self.inner.lock().unwrap();
         inner.disconnect();
-        self.is_empty.store(
-            inner.selectors.is_empty() && inner.observers.is_empty(),
-            Ordering::SeqCst,
-        );
+        self.update_empty_flag(&inner);
     }
 }
 

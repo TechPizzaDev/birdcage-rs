@@ -65,12 +65,14 @@ impl<C> Sender<C> {
     ///
     /// Function `disconnect` will be called if this is the last sender reference.
     pub(crate) unsafe fn release<F: FnOnce(&C) -> bool>(&self, disconnect: F) {
-        if self.counter().senders.fetch_sub(1, Ordering::AcqRel) == 1 {
-            disconnect(&self.counter().chan);
+        let counter = self.counter();
+        if counter.senders.fetch_sub(1, Ordering::AcqRel) != 1 {
+            return;
+        }
+        disconnect(&counter.chan);
 
-            if self.counter().destroy.swap(true, Ordering::AcqRel) {
-                drop(unsafe { Box::from_raw(self.counter.as_ptr()) });
-            }
+        if counter.destroy.swap(true, Ordering::AcqRel) {
+            drop(unsafe { Box::from_raw(self.counter.as_ptr()) });
         }
     }
 }
