@@ -7,7 +7,7 @@ use std::thread;
 use std::thread::scope;
 use std::time::Duration;
 
-use crossbeam_channel::{select, unbounded, Receiver};
+use crossbeam_channel::{Receiver, select, unbounded};
 use crossbeam_channel::{RecvError, RecvTimeoutError, TryRecvError};
 use crossbeam_channel::{SendError, SendTimeoutError, TrySendError};
 
@@ -31,8 +31,8 @@ fn smoke() {
 #[test]
 fn capacity() {
     let (s, r) = unbounded::<()>();
-    assert_eq!(s.capacity(), None);
-    assert_eq!(r.capacity(), None);
+    assert_eq!(s.bound(), None);
+    assert_eq!(r.bound(), None);
 }
 
 #[test]

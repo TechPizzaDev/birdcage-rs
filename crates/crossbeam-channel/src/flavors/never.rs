@@ -64,10 +64,16 @@ impl<T> Channel<T> {
         0
     }
 
+    /// Returns the bound of the channel.
+    #[inline]
+    pub(crate) fn bound(&self) -> Option<usize> {
+        Some(0)
+    }
+
     /// Returns the capacity of the channel.
     #[inline]
-    pub(crate) fn capacity(&self) -> Option<usize> {
-        Some(0)
+    pub(crate) fn cap(&self) -> usize {
+        0
     }
 }
 

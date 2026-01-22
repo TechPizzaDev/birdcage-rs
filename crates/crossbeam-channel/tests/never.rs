@@ -58,7 +58,7 @@ fn tick_n() {
 #[test]
 fn capacity() {
     let r = never::<i32>();
-    assert_eq!(r.capacity(), Some(0));
+    assert_eq!(r.bound(), Some(0));
 }
 
 #[test]

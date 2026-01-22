@@ -609,7 +609,7 @@ impl<T> Sender<T> {
         }
     }
 
-    /// If the channel is bounded, returns its capacity.
+    /// If the channel is bounded, returns its bound.
     ///
     /// # Examples
     ///
@@ -625,11 +625,20 @@ impl<T> Sender<T> {
     /// let (s, _) = bounded::<i32>(0);
     /// assert_eq!(s.capacity(), Some(0));
     /// ```
-    pub fn capacity(&self) -> Option<usize> {
+    pub fn bound(&self) -> Option<usize> {
         match &self.flavor {
-            SenderFlavor::Array(chan) => chan.capacity(),
-            SenderFlavor::List(chan) => chan.capacity(),
-            SenderFlavor::Zero(chan) => chan.capacity(),
+            SenderFlavor::Array(chan) => chan.bound(),
+            SenderFlavor::List(chan) => chan.bound(),
+            SenderFlavor::Zero(chan) => chan.bound(),
+        }
+    }
+
+    /// If the channel can buffer messages, returns its capacity.
+    pub fn capacity(&self) -> usize {
+        match &self.flavor {
+            SenderFlavor::Array(chan) => chan.cap(),
+            SenderFlavor::List(chan) => chan.cap(),
+            SenderFlavor::Zero(chan) => chan.cap(),
         }
     }
 
@@ -650,9 +659,9 @@ impl<T> Sender<T> {
     /// ```
     pub fn same_channel(&self, other: &Self) -> bool {
         match (&self.flavor, &other.flavor) {
-            (SenderFlavor::Array(ref a), SenderFlavor::Array(ref b)) => a == b,
-            (SenderFlavor::List(ref a), SenderFlavor::List(ref b)) => a == b,
-            (SenderFlavor::Zero(ref a), SenderFlavor::Zero(ref b)) => a == b,
+            (SenderFlavor::Array(a), SenderFlavor::Array(b)) => a == b,
+            (SenderFlavor::List(a), SenderFlavor::List(b)) => a == b,
+            (SenderFlavor::Zero(a), SenderFlavor::Zero(b)) => a == b,
             _ => false,
         }
     }
@@ -1030,7 +1039,7 @@ impl<T> Receiver<T> {
         }
     }
 
-    /// If the channel is bounded, returns its capacity.
+    /// If the channel is bounded, returns its bound.
     ///
     /// # Examples
     ///
@@ -1038,22 +1047,34 @@ impl<T> Receiver<T> {
     /// use crossbeam_channel::{bounded, unbounded};
     ///
     /// let (_, r) = unbounded::<i32>();
-    /// assert_eq!(r.capacity(), None);
+    /// assert_eq!(r.bound(), None);
     ///
     /// let (_, r) = bounded::<i32>(5);
-    /// assert_eq!(r.capacity(), Some(5));
+    /// assert_eq!(r.bound(), Some(5));
     ///
     /// let (_, r) = bounded::<i32>(0);
-    /// assert_eq!(r.capacity(), Some(0));
+    /// assert_eq!(r.bound(), Some(0));
     /// ```
-    pub fn capacity(&self) -> Option<usize> {
+    pub fn bound(&self) -> Option<usize> {
         match &self.flavor {
-            ReceiverFlavor::Array(chan) => chan.capacity(),
-            ReceiverFlavor::List(chan) => chan.capacity(),
-            ReceiverFlavor::Zero(chan) => chan.capacity(),
-            ReceiverFlavor::At(chan) => chan.capacity(),
-            ReceiverFlavor::Tick(chan) => chan.capacity(),
-            ReceiverFlavor::Never(chan) => chan.capacity(),
+            ReceiverFlavor::Array(chan) => chan.bound(),
+            ReceiverFlavor::List(chan) => chan.bound(),
+            ReceiverFlavor::Zero(chan) => chan.bound(),
+            ReceiverFlavor::At(chan) => chan.bound(),
+            ReceiverFlavor::Tick(chan) => chan.bound(),
+            ReceiverFlavor::Never(chan) => chan.bound(),
+        }
+    }
+
+    /// If the channel can buffer messages, returns its capacity.
+    pub fn capacity(&self) -> usize {
+        match &self.flavor {
+            ReceiverFlavor::Array(chan) => chan.cap(),
+            ReceiverFlavor::List(chan) => chan.cap(),
+            ReceiverFlavor::Zero(chan) => chan.cap(),
+            ReceiverFlavor::At(chan) => chan.cap(),
+            ReceiverFlavor::Tick(chan) => chan.cap(),
+            ReceiverFlavor::Never(chan) => chan.cap(),
         }
     }
 

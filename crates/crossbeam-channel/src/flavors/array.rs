@@ -468,12 +468,13 @@ impl<T> Channel<T> {
 
     /// Returns the capacity of the channel.
     #[inline]
-    fn cap(&self) -> usize {
+    pub(crate) fn cap(&self) -> usize {
         self.buffer.len()
     }
 
-    /// Returns the capacity of the channel.
-    pub(crate) fn capacity(&self) -> Option<usize> {
+    /// Returns the bound of the channel.
+    #[inline]
+    pub(crate) fn bound(&self) -> Option<usize> {
         Some(self.cap())
     }
 

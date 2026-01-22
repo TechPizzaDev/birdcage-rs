@@ -132,10 +132,16 @@ impl Channel {
         usize::from(!self.is_empty())
     }
 
+    /// Returns the bound of the channel.
+    #[inline]
+    pub(crate) fn bound(&self) -> Option<usize> {
+        Some(1)
+    }
+
     /// Returns the capacity of the channel.
     #[inline]
-    pub(crate) fn capacity(&self) -> Option<usize> {
-        Some(1)
+    pub(crate) fn cap(&self) -> usize {
+        1
     }
 }
 

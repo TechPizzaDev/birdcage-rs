@@ -25,8 +25,8 @@ fn smoke() {
 #[test]
 fn capacity() {
     let (s, r) = bounded::<()>(0);
-    assert_eq!(s.capacity(), Some(0));
-    assert_eq!(r.capacity(), Some(0));
+    assert_eq!(s.bound(), Some(0));
+    assert_eq!(r.bound(), Some(0));
 }
 
 #[test]

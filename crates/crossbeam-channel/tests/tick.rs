@@ -66,12 +66,12 @@ fn intervals() {
 }
 
 #[test]
-fn capacity() {
+fn bound() {
     const COUNT: usize = 10;
 
     for i in 0..COUNT {
         let r = tick(ms(i as u64));
-        assert_eq!(r.capacity(), Some(1));
+        assert_eq!(r.bound(), Some(1));
     }
 }
 

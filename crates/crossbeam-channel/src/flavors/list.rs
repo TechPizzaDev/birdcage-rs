@@ -546,8 +546,14 @@ impl<T> Channel<T> {
     }
 
     /// Returns the capacity of the channel.
-    pub(crate) fn capacity(&self) -> Option<usize> {
+    #[inline]
+    pub(crate) fn bound(&self) -> Option<usize> {
         None
+    }
+
+    /// Returns the capacity of the channel.
+    pub(crate) fn cap(&self) -> usize {
+        self.len().div_ceil(BLOCK_CAP) * BLOCK_CAP
     }
 
     /// Disconnects senders and wakes up all blocked receivers.
