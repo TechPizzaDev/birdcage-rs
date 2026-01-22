@@ -11,7 +11,7 @@ fn main() {
     use std::thread;
     use std::time::{Duration, Instant};
 
-    use crossbeam_channel::{bounded, select, tick, Receiver};
+    use crossbeam_channel::{Receiver, bounded, select, tick};
     use signal_hook::consts::SIGINT;
     use signal_hook::iterator::Signals;
 

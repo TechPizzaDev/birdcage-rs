@@ -1,8 +1,8 @@
 // Necessary for implementing atomic methods for `AtomicUnit`
 #![allow(clippy::unit_arg)]
 
-use crate::primitive::sync::atomic::{self, Ordering};
 use crate::CachePadded;
+use crate::primitive::sync::atomic::{self, Ordering};
 use core::cell::UnsafeCell;
 use core::cmp;
 use core::fmt;

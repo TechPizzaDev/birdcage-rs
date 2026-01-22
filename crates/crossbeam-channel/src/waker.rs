@@ -188,12 +188,7 @@ impl SyncWaker {
 
     /// Registers the current thread with an operation.
     #[inline]
-    pub(crate) fn register(
-        &self,
-        oper: Operation,
-        cx: &Context,
-        semaphore: Option<usize>,
-    ) -> bool {
+    pub(crate) fn register(&self, oper: Operation, cx: &Context, semaphore: Option<usize>) -> bool {
         let mut inner = self.inner.lock().unwrap();
         if semaphore == Some(inner.selectors.len() + 1) {
             return false;
