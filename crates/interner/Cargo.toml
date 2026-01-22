@@ -1,0 +1,11 @@
+[package]
+name = "interner"
+edition.workspace = true
+
+[lib]
+path = "./lib.rs"
+
+[dependencies]
+hashbrown.workspace = true
+
+mem_dbg.workspace = true
