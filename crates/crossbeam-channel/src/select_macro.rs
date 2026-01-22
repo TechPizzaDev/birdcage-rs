@@ -845,12 +845,7 @@ macro_rules! crossbeam_channel_internal {
             ref _r => {
                 let $var: &$crate::Receiver<_> = unsafe {
                     let _r: &$crate::Receiver<_> = _r;
-
-                    // Erase the lifetime so that `sel` can be dropped early even without NLL.
-                    unsafe fn unbind<'a, T>(x: &T) -> &'a T {
-                        ::std::mem::transmute(x)
-                    }
-                    unbind(_r)
+                    unsafe { $crate::internal::unbind(_r) }
                 };
                 $sel[$i] = ($var, $i, $var as *const $crate::Receiver<_> as *const u8);
 
@@ -877,12 +872,7 @@ macro_rules! crossbeam_channel_internal {
             ref _s => {
                 let $var: &$crate::Sender<_> = unsafe {
                     let _s: &$crate::Sender<_> = _s;
-
-                    // Erase the lifetime so that `sel` can be dropped early even without NLL.
-                    unsafe fn unbind<'a, T>(x: &T) -> &'a T {
-                        ::std::mem::transmute(x)
-                    }
-                    unbind(_s)
+                    unsafe { $crate::internal::unbind(_s) }
                 };
                 $sel[$i] = ($var, $i, $var as *const $crate::Sender<_> as *const u8);
 
@@ -979,6 +969,11 @@ macro_rules! crossbeam_channel_internal {
             ()
         )
     };
+}
+
+/// Erase the lifetime so that `sel` can be dropped early even without NLL.
+pub unsafe fn unbind<'a, T>(x: &T) -> &'a T {
+    unsafe { ::std::mem::transmute(x) }
 }
 
 /// Selects from a set of channel operations.
