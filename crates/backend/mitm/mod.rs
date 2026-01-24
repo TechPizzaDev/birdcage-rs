@@ -1,0 +1,52 @@
+pub mod request;
+pub mod response;
+pub mod storage;
+
+use math_utils::float::FloatToInt;
+use simd_json::{TryTypeError, ValueType};
+
+#[derive(Clone)]
+#[repr(packed(4))]
+pub struct TimeRange {
+    start_ticks: u64,
+    len_secs: f32,
+}
+impl TimeRange {
+    pub const TICKS_PER_SEC: f64 = 10_000_000.;
+
+    pub fn from_posix_secs_f64(start: f64, end: f64) -> Result<Self, TryTypeError> {
+        Ok(Self {
+            start_ticks: (start * Self::TICKS_PER_SEC)
+                .to_int_checked()
+                .map_err(|_| TryTypeError {
+                    expected: ValueType::U64,
+                    got: ValueType::F64,
+                })?,
+            len_secs: (end - start) as f32,
+        })
+    }
+
+    pub fn start_ticks(&self) -> u64 {
+        self.start_ticks
+    }
+
+    pub fn start_secs(&self) -> f64 {
+        (self.start_ticks() as f64) / Self::TICKS_PER_SEC
+    }
+
+    pub fn len_ticks(&self) -> u64 {
+        (self.len_secs() * Self::TICKS_PER_SEC) as u64
+    }
+
+    pub fn len_secs(&self) -> f64 {
+        self.len_secs as f64
+    }
+
+    pub fn end_ticks(&self) -> u64 {
+        self.start_ticks().saturating_add(self.len_ticks())
+    }
+
+    pub fn end_secs(&self) -> f64 {
+        self.start_secs() + self.len_secs()
+    }
+}
