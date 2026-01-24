@@ -5,3 +5,17 @@ edition.workspace = true
 [[bin]]
 path = "./main.rs"
 name = "backend"
+
+[dependencies]
+bumpalo.workspace = true
+hashbrown.workspace = true
+interner.path = "../interner"
+mem_dbg.workspace = true
+
+crossbeam-channel.path = "../crossbeam-channel"
+http.workspace = true
+uring-fs.path = "../uring-fs"
+
+math-utils.path = "../math-utils"
+simd-json.workspace = true
+simd-utils.path = "../simd-utils"

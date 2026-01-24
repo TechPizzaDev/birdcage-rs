@@ -23,7 +23,7 @@ default = ["std"]
 std = ["crossbeam-utils/std"]
 
 [dependencies]
-crossbeam-utils = { version = "0.8.18", path = "../crossbeam-utils", default-features = false, features = ["atomic"] }
+crossbeam-utils = { path = "../crossbeam-utils", default-features = false, features = ["atomic"] }
 
 [dev-dependencies]
 fastrand = "2"
