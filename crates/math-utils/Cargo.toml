@@ -1,0 +1,8 @@
+[package]
+name = "math-utils"
+edition.workspace = true
+
+[lib]
+path = "./lib.rs"
+
+[dependencies]

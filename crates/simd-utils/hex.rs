@@ -107,7 +107,7 @@ where
     LaneCount<N>: SupportedLaneCount,
 {
     // Based on "Algorithm #3"
-    // https://github.com/WojciechMula/toys/blob/master/simd-parse-hex/geoff_algorithm.cpp
+    // https://github.com/WojciechMula/toys/blob/9e5ba6530bb2ab2e3ba1223a5f683ef78b647182/simd-parse-hex/geoff_algorithm.cpp
     // by Geoff Langdale and Wojciech Mula
     // Move digits '0'..'9' into range 0xf6..0xff.
     let t1 = data + Simd::splat(0xFF - b'9');
