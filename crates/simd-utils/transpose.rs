@@ -1,4 +1,4 @@
-use std::simd::{LaneCount, Simd, SimdElement, SupportedLaneCount, Swizzle};
+use std::simd::{Simd, SimdElement, Swizzle};
 
 const fn transpose<const N: usize>(second: bool) -> [usize; N] {
     let mut idx = [0; N];
@@ -15,7 +15,6 @@ const fn transpose<const N: usize>(second: bool) -> [usize; N] {
 #[inline(always)]
 pub fn transpose_odd<T, const N: usize>(first: Simd<T, N>, second: Simd<T, N>) -> Simd<T, N>
 where
-    LaneCount<N>: SupportedLaneCount,
     T: SimdElement,
 {
     struct Odd;
@@ -28,7 +27,6 @@ where
 #[inline(always)]
 pub fn transpose_even<T, const N: usize>(first: Simd<T, N>, second: Simd<T, N>) -> Simd<T, N>
 where
-    LaneCount<N>: SupportedLaneCount,
     T: SimdElement,
 {
     struct Even;

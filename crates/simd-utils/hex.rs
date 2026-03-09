@@ -1,5 +1,5 @@
 use std::simd::{
-    LaneCount, Mask, Simd, SupportedLaneCount,
+    Mask, Simd,
     cmp::{SimdOrd, SimdPartialOrd},
     num::SimdUint,
     simd_swizzle, u8x32,
@@ -102,10 +102,7 @@ pub fn decode_hex_x32(data: u8x32) -> Result<[u8; 16], Mask<i8, 32>> {
 }
 
 #[inline(always)]
-pub fn decode_nibbles<const N: usize>(data: Simd<u8, N>) -> Simd<u8, N>
-where
-    LaneCount<N>: SupportedLaneCount,
-{
+pub fn decode_nibbles<const N: usize>(data: Simd<u8, N>) -> Simd<u8, N> {
     // Based on "Algorithm #3"
     // https://github.com/WojciechMula/toys/blob/9e5ba6530bb2ab2e3ba1223a5f683ef78b647182/simd-parse-hex/geoff_algorithm.cpp
     // by Geoff Langdale and Wojciech Mula

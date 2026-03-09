@@ -28,7 +28,7 @@ crossbeam-utils = { path = "../crossbeam-utils", default-features = false, featu
 [dev-dependencies]
 fastrand = "2"
 num_cpus = "1.13.0"
-signal-hook = "0.3"
+signal-hook = "0.4"
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(crossbeam_sanitize)'] }
