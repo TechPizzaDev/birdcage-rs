@@ -446,6 +446,7 @@ impl<T> Sender<T> {
         }
         .map_err(|err| match err {
             SendTimeoutError::Disconnected(msg) => SendError(msg),
+            SendTimeoutError::Semaphore(_) => unreachable!(),
             SendTimeoutError::Timeout(_) => unreachable!(),
         })
     }
@@ -786,6 +787,15 @@ unsafe impl<T: Send> Sync for Receiver<T> {}
 impl<T> UnwindSafe for Receiver<T> {}
 impl<T> RefUnwindSafe for Receiver<T> {}
 
+#[inline]
+fn transmute_from_instant<T, E>(result: Result<Instant, E>) -> Result<T, E> {
+    assert_eq!(size_of::<T>(), size_of::<Instant>());
+    match result {
+        Ok(val) => Ok(unsafe { std::mem::transmute_copy(&val) }),
+        Err(e) => Err(e),
+    }
+}
+
 impl<T> Receiver<T> {
     /// Attempts to receive a message from the channel without blocking.
     ///
@@ -814,22 +824,8 @@ impl<T> Receiver<T> {
             ReceiverFlavor::Array(chan) => chan.try_recv(),
             ReceiverFlavor::List(chan) => chan.try_recv(),
             ReceiverFlavor::Zero(chan) => chan.try_recv(),
-            ReceiverFlavor::At(chan) => {
-                let msg = chan.try_recv();
-                unsafe {
-                    mem::transmute_copy::<Result<Instant, TryRecvError>, Result<T, TryRecvError>>(
-                        &msg,
-                    )
-                }
-            }
-            ReceiverFlavor::Tick(chan) => {
-                let msg = chan.try_recv();
-                unsafe {
-                    mem::transmute_copy::<Result<Instant, TryRecvError>, Result<T, TryRecvError>>(
-                        &msg,
-                    )
-                }
-            }
+            ReceiverFlavor::At(chan) => transmute_from_instant(chan.try_recv()),
+            ReceiverFlavor::Tick(chan) => transmute_from_instant(chan.try_recv()),
             ReceiverFlavor::Never(chan) => chan.try_recv(),
         }
     }
@@ -863,31 +859,7 @@ impl<T> Receiver<T> {
     /// assert_eq!(r.recv(), Err(RecvError));
     /// ```
     pub fn recv(&self) -> Result<T, RecvError> {
-        match &self.flavor {
-            ReceiverFlavor::Array(chan) => chan.recv(None, None),
-            ReceiverFlavor::List(chan) => chan.recv(None, None),
-            ReceiverFlavor::Zero(chan) => chan.recv(None),
-            ReceiverFlavor::At(chan) => {
-                let msg = chan.recv(None);
-                unsafe {
-                    mem::transmute_copy::<
-                        Result<Instant, RecvTimeoutError>,
-                        Result<T, RecvTimeoutError>,
-                    >(&msg)
-                }
-            }
-            ReceiverFlavor::Tick(chan) => {
-                let msg = chan.recv(None);
-                unsafe {
-                    mem::transmute_copy::<
-                        Result<Instant, RecvTimeoutError>,
-                        Result<T, RecvTimeoutError>,
-                    >(&msg)
-                }
-            }
-            ReceiverFlavor::Never(chan) => chan.recv(None),
-        }
-        .map_err(|_| RecvError)
+        self.recv_core(None, None).map_err(|_| RecvError)
     }
 
     /// Waits for a message to be received from the channel, but only for a limited time.
@@ -974,41 +946,29 @@ impl<T> Receiver<T> {
     /// );
     /// ```
     pub fn recv_deadline(&self, deadline: Instant) -> Result<T, RecvTimeoutError> {
+        self.recv_core(Some(deadline), None)
+    }
+
+    fn recv_core(
+        &self,
+        deadline: Option<Instant>,
+        semaphore: Option<usize>,
+    ) -> Result<T, RecvTimeoutError> {
         match &self.flavor {
-            ReceiverFlavor::Array(chan) => chan.recv(Some(deadline), None),
-            ReceiverFlavor::List(chan) => chan.recv(Some(deadline), None),
-            ReceiverFlavor::Zero(chan) => chan.recv(Some(deadline)),
-            ReceiverFlavor::At(chan) => {
-                let msg = chan.recv(Some(deadline));
-                unsafe {
-                    mem::transmute_copy::<
-                        Result<Instant, RecvTimeoutError>,
-                        Result<T, RecvTimeoutError>,
-                    >(&msg)
-                }
-            }
-            ReceiverFlavor::Tick(chan) => {
-                let msg = chan.recv(Some(deadline));
-                unsafe {
-                    mem::transmute_copy::<
-                        Result<Instant, RecvTimeoutError>,
-                        Result<T, RecvTimeoutError>,
-                    >(&msg)
-                }
-            }
-            ReceiverFlavor::Never(chan) => chan.recv(Some(deadline)),
+            ReceiverFlavor::Array(chan) => chan.recv(deadline, semaphore),
+            ReceiverFlavor::List(chan) => chan.recv(deadline, semaphore),
+            ReceiverFlavor::Zero(chan) => chan.recv(deadline),
+            ReceiverFlavor::At(chan) => transmute_from_instant(chan.recv(deadline)),
+            ReceiverFlavor::Tick(chan) => transmute_from_instant(chan.recv(deadline)),
+            ReceiverFlavor::Never(chan) => chan.recv(deadline),
         }
     }
 
-    pub fn recv_semaphore(&self, count: usize) -> Result<T, RecvTimeoutError> {
-        match &self.flavor {
-            ReceiverFlavor::Array(chan) => chan.recv(None, Some(count)),
-            ReceiverFlavor::List(chan) => chan.recv(None, Some(count)),
-            ReceiverFlavor::Zero(_chan) => todo!(),
-            ReceiverFlavor::At(_chan) => todo!(),
-            ReceiverFlavor::Tick(_chan) => todo!(),
-            ReceiverFlavor::Never(_chan) => todo!(),
-        }
+    /// Blocks the current thread until a message is received or the channel is empty and disconnected.
+    /// 
+    /// If the amount of waiters in the channel is equal to the given count, return an error.
+    pub fn recv_semaphore(&self, count: Option<usize>) -> Result<T, RecvTimeoutError> {
+        self.recv_core(None, count)
     }
 
     /// Returns `true` if the channel is empty.

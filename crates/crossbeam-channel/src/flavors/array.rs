@@ -20,7 +20,7 @@ use crossbeam_utils::{Backoff, CachePadded};
 use crate::context::Context;
 use crate::err::{RecvTimeoutError, SendTimeoutError, TryRecvError, TrySendError};
 use crate::select::{Operation, SelectHandle, Selected, Token};
-use crate::waker::SyncWaker;
+use crate::waker::{SemaphoreError, SyncWaker};
 
 /// A slot in a channel.
 struct Slot<T> {
@@ -355,10 +355,10 @@ impl<T> Channel<T> {
                 }
             }
 
-            Context::with(|cx| {
+            match Context::with(|cx| {
                 // Prepare for blocking until a receiver wakes us up.
                 let oper = Operation::hook(token);
-                self.senders.register(oper, cx, None);
+                self.senders.register(oper, cx, None)?;
 
                 // Has the channel become ready just now?
                 if !self.is_full() || self.is_disconnected() {
@@ -373,7 +373,11 @@ impl<T> Channel<T> {
                     }
                     Selected::Operation(_) => {}
                 }
-            });
+                Ok(())
+            }) {
+                Ok(()) => (),
+                Err(SemaphoreError) => return Err(SendTimeoutError::Semaphore(msg)),
+            };
         }
     }
 
@@ -417,12 +421,10 @@ impl<T> Channel<T> {
                 }
             }
 
-            Context::with(|cx| {
+            match Context::with(|cx| {
                 // Prepare for blocking until a sender wakes us up.
                 let oper = Operation::hook(token);
-                if !self.receivers.register(oper, cx, semaphore) {
-                    return Err(RecvTimeoutError::Semaphore);
-                }
+                self.receivers.register(oper, cx, semaphore)?;
 
                 // Has the channel become ready just now?
                 if !self.is_empty() || self.is_disconnected() {
@@ -440,7 +442,10 @@ impl<T> Channel<T> {
                     Selected::Operation(_) => {}
                 }
                 Ok(())
-            })?;
+            }) {
+                Ok(()) => (),
+                Err(SemaphoreError) => return Err(RecvTimeoutError::Semaphore),
+            };
         }
     }
 
@@ -583,7 +588,7 @@ impl<T> SelectHandle for Receiver<'_, T> {
     }
 
     fn register(&self, oper: Operation, cx: &Context) -> bool {
-        self.0.receivers.register(oper, cx, None);
+        self.0.receivers.register(oper, cx, None).unwrap();
         self.is_ready()
     }
 
@@ -619,7 +624,7 @@ impl<T> SelectHandle for Sender<'_, T> {
     }
 
     fn register(&self, oper: Operation, cx: &Context) -> bool {
-        self.0.senders.register(oper, cx, None);
+        self.0.senders.register(oper, cx, None).unwrap();
         self.is_ready()
     }
 

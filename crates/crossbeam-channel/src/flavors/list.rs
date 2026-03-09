@@ -15,7 +15,7 @@ use crossbeam_utils::{Backoff, CachePadded};
 use crate::context::Context;
 use crate::err::{RecvTimeoutError, SendTimeoutError, TryRecvError, TrySendError};
 use crate::select::{Operation, SelectHandle, Selected, Token};
-use crate::waker::SyncWaker;
+use crate::waker::{SemaphoreError, SyncWaker};
 
 // TODO(stjepang): Once we bump the minimum required Rust version to 1.28 or newer, re-apply the
 // following changes by @kleimkuhler:
@@ -435,6 +435,7 @@ impl<T> Channel<T> {
     pub(crate) fn try_send(&self, msg: T) -> Result<(), TrySendError<T>> {
         self.send(msg, None).map_err(|err| match err {
             SendTimeoutError::Disconnected(msg) => TrySendError::Disconnected(msg),
+            SendTimeoutError::Semaphore(_) => unreachable!(),
             SendTimeoutError::Timeout(_) => unreachable!(),
         })
     }
@@ -495,11 +496,9 @@ impl<T> Channel<T> {
             }
 
             // Prepare for blocking until a sender wakes us up.
-            Context::with(|cx| {
+            match Context::with(|cx| {
                 let oper = Operation::hook(token);
-                if !self.receivers.register(oper, cx, semaphore) {
-                    return Err(RecvTimeoutError::Semaphore);
-                }
+                self.receivers.register(oper, cx, semaphore)?;
 
                 // Has the channel become ready just now?
                 if !self.is_empty() || self.is_disconnected() {
@@ -517,7 +516,10 @@ impl<T> Channel<T> {
                     Selected::Operation(_) => {}
                 }
                 Ok(())
-            })?;
+            }) {
+                Ok(()) => (),
+                Err(SemaphoreError) => return Err(RecvTimeoutError::Semaphore),
+            }
         }
     }
 
@@ -769,7 +771,7 @@ impl<T> SelectHandle for Receiver<'_, T> {
     }
 
     fn register(&self, oper: Operation, cx: &Context) -> bool {
-        self.0.receivers.register(oper, cx, None);
+        self.0.receivers.register(oper, cx, None).unwrap();
         self.is_ready()
     }
 

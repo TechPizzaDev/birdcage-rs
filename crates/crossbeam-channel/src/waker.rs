@@ -165,6 +165,9 @@ impl Drop for Waker {
     }
 }
 
+#[derive(Debug)]
+pub(crate) struct SemaphoreError;
+
 /// A waker that can be shared among threads without locking.
 ///
 /// This is a simple wrapper around `Waker` that internally uses a mutex for synchronization.
@@ -188,14 +191,20 @@ impl SyncWaker {
 
     /// Registers the current thread with an operation.
     #[inline]
-    pub(crate) fn register(&self, oper: Operation, cx: &Context, semaphore: Option<usize>) -> bool {
+    pub(crate) fn register(
+        &self,
+        oper: Operation,
+        cx: &Context,
+        semaphore: Option<usize>,
+    ) -> Result<(), SemaphoreError> {
         let mut inner = self.inner.lock().unwrap();
-        if semaphore == Some(inner.selectors.len() + 1) {
-            return false;
+        if Some(inner.selectors.len() + 1) >= semaphore {
+            return Err(SemaphoreError);
         }
+
         inner.register(oper, cx);
         self.update_empty_flag(&inner);
-        true
+        Ok(())
     }
 
     #[inline]

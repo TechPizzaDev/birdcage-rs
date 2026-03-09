@@ -41,6 +41,9 @@ pub enum SendTimeoutError<T> {
     /// available to receive the message and the operation timed out.
     Timeout(T),
 
+    /// The message could not be sent because the channel has reached the requested amount of concurrent waiters.
+    Semaphore(T),
+
     /// The message could not be sent because the channel is disconnected.
     Disconnected(T),
 }
@@ -222,6 +225,7 @@ impl<T> fmt::Display for SendTimeoutError<T> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match *self {
             Self::Timeout(..) => "timed out waiting on send operation".fmt(f),
+            Self::Semaphore(..) => "waiter count is equal to semaphore count".fmt(f),
             Self::Disconnected(..) => "sending on a disconnected channel".fmt(f),
         }
     }
@@ -255,6 +259,7 @@ impl<T> SendTimeoutError<T> {
     pub fn into_inner(self) -> T {
         match self {
             Self::Timeout(v) => v,
+            Self::Semaphore(v) => v,
             Self::Disconnected(v) => v,
         }
     }
