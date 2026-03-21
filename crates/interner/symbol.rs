@@ -55,6 +55,7 @@ macro_rules! gen_symbol_for {
     ) => {
         $( #[$doc] )*
         #[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, MemSize)]
+        #[mem_size_flat]
         pub struct $name {
             pub(crate) value: $non_zero,
         }

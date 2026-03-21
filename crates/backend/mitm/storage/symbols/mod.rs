@@ -10,7 +10,6 @@ use interner::{
     Interner, StrInterner,
     symbol::{SymbolU16, SymbolU32},
 };
-use mem_dbg::MemSize;
 
 use crate::{
     mitm::storage::{Storage, StorageError, StorageField, SymbolInterner},
@@ -42,7 +41,7 @@ pub trait SymbolType: 'static + Sized {
 
 macro_rules! define_storage_symbol {
     ($field: ident, $item: ident, $inner: ty) => {
-        #[derive(Clone, Eq, Hash, MemSize, PartialEq)]
+        #[derive(Clone, Eq, Hash, PartialEq)]
         pub struct $item($inner);
 
         impl SymbolType for $item {

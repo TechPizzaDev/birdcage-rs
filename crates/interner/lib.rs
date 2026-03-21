@@ -2,20 +2,21 @@
 
 mod backend;
 pub mod symbol;
+mod table;
 
 pub use backend::BackendError;
+
+use mem_dbg::MemSize;
 
 use std::{
     collections::{TryReserveError, TryReserveErrorKind},
     hash::{BuildHasher, Hash},
 };
 
-use hashbrown::{DefaultHashBuilder, HashTable};
-use mem_dbg::MemSize;
-
 use crate::{
     backend::{Backend, VecBackend},
     symbol::Symbol,
+    table::{DefaultHashBuilder, Table},
 };
 
 use self::symbol::DefaultSymbol;
@@ -28,9 +29,9 @@ pub trait Interner {
     fn is_empty(&self) -> bool;
 }
 
-#[derive(Clone)]
+#[derive(Clone, MemSize)]
 pub struct BlobInterner<S = DefaultSymbol, H = DefaultHashBuilder> {
-    dedup: HashTable<S>,
+    dedup: Table<S>,
     hash_builder: H,
     backend: VecBackend<S>,
 }
@@ -38,8 +39,9 @@ pub struct BlobInterner<S = DefaultSymbol, H = DefaultHashBuilder> {
 #[derive(Clone, MemSize)]
 pub struct StrInterner<S = DefaultSymbol, H = DefaultHashBuilder>(BlobInterner<S, H>);
 
+#[derive(Clone, MemSize)]
 pub struct ValueInterner<V, S = DefaultSymbol, H = DefaultHashBuilder> {
-    dedup: HashTable<S>,
+    dedup: Table<S>,
     hash_builder: H,
     backend: Vec<V>,
 }
@@ -114,7 +116,7 @@ impl<S: Symbol, H: BuildHasher> BlobInterner<S, H> {
     /// Creates a new empty [`BlobInterner`] with the given hasher.
     pub fn with_hasher(hash_builder: H) -> Self {
         Self {
-            dedup: HashTable::default(),
+            dedup: Table::default(),
             hash_builder,
             backend: VecBackend::default(),
         }
@@ -123,7 +125,7 @@ impl<S: Symbol, H: BuildHasher> BlobInterner<S, H> {
     /// Creates a new empty [`BlobInterner`] with the given initial capacity and the given hasher.
     pub fn with_capacity_and_hasher(capacity: usize, hash_builder: H) -> Self {
         Self {
-            dedup: HashTable::with_capacity(capacity),
+            dedup: Table::with_capacity(capacity),
             hash_builder,
             backend: VecBackend::with_capacity(capacity),
         }
@@ -361,7 +363,7 @@ impl<V: Eq + Hash, S: Symbol, H: BuildHasher> ValueInterner<V, S, H> {
     /// Creates a new empty [`BlobInterner`] with the given hasher.
     pub fn with_hasher(hash_builder: H) -> Self {
         Self {
-            dedup: HashTable::default(),
+            dedup: Table::default(),
             hash_builder,
             backend: Vec::default(),
         }
@@ -370,7 +372,7 @@ impl<V: Eq + Hash, S: Symbol, H: BuildHasher> ValueInterner<V, S, H> {
     /// Creates a new empty [`BlobInterner`] with the given initial capacity and the given hasher.
     pub fn with_capacity_and_hasher(capacity: usize, hash_builder: H) -> Self {
         Self {
-            dedup: HashTable::with_capacity(capacity),
+            dedup: Table::with_capacity(capacity),
             hash_builder,
             backend: Vec::with_capacity(capacity),
         }
@@ -467,7 +469,7 @@ impl<V: Eq + Hash, S: Symbol, H: BuildHasher> ValueInterner<V, S, H> {
 impl<S, H: Default> Default for BlobInterner<S, H> {
     fn default() -> Self {
         Self {
-            dedup: HashTable::default(),
+            dedup: Table::default(),
             hash_builder: H::default(),
             backend: VecBackend::default(),
         }
@@ -483,38 +485,9 @@ impl<S, H: Default> Default for StrInterner<S, H> {
 impl<V, S, H: Default> Default for ValueInterner<V, S, H> {
     fn default() -> Self {
         Self {
-            dedup: HashTable::default(),
+            dedup: Table::default(),
             hash_builder: H::default(),
             backend: Vec::default(),
         }
-    }
-}
-
-impl<S, H> MemSize for BlobInterner<S, H> {
-    fn mem_size(&self, flags: mem_dbg::SizeFlags) -> usize {
-        let mut bytes = core::mem::size_of::<Self>();
-        bytes += if flags.contains(mem_dbg::SizeFlags::CAPACITY) {
-            self.dedup.capacity()
-        } else {
-            self.dedup.len()
-        } * size_of::<S>();
-        bytes += self.backend.mem_size(flags) - core::mem::size_of::<VecBackend<S>>();
-        bytes
-    }
-}
-
-impl<V, S, H> MemSize for ValueInterner<V, S, H>
-where
-    Vec<V>: MemSize,
-{
-    fn mem_size(&self, flags: mem_dbg::SizeFlags) -> usize {
-        let mut bytes = core::mem::size_of::<Self>();
-        bytes += if flags.contains(mem_dbg::SizeFlags::CAPACITY) {
-            self.dedup.capacity()
-        } else {
-            self.dedup.len()
-        } * size_of::<S>();
-        bytes += self.backend.mem_size(flags) - core::mem::size_of::<VecBackend<S>>();
-        bytes
     }
 }

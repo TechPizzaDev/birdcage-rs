@@ -6,6 +6,7 @@ edition.workspace = true
 path = "./lib.rs"
 
 [dependencies]
+foldhash.workspace = true
 hashbrown.workspace = true
 
 mem_dbg.workspace = true

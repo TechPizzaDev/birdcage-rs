@@ -7,7 +7,8 @@ use crate::mitm::storage::{
 };
 
 #[repr(transparent)]
-#[derive(Clone, Debug, Eq, Hash, MemSize, PartialEq)]
+#[derive(Clone, Debug, Eq, Hash, PartialEq, MemSize)]
+#[mem_size_flat]
 pub struct Id(SymbolU32);
 impl SymbolType for Id {
     type Storage = ValueInterner<u128, SymbolU32>;
@@ -39,7 +40,7 @@ impl SymbolType for Id {
     }
 
     fn iter<'a>(storage: &'a Self::Storage) -> impl Iterator<Item = (Self, Self::Value<'a>)> {
-        storage.iter().map(|(symbol, value)| (Self(symbol), *value))
+        storage.iter().map(|(symbol, &value)| (Self(symbol), value))
     }
 }
 impl StorageField<Id> for Storage {
