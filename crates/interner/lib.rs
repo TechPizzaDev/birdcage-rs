@@ -1,4 +1,5 @@
 #![feature(try_reserve_kind)]
+#![feature(impl_trait_in_assoc_type)]
 
 mod backend;
 pub mod symbol;
@@ -22,11 +23,21 @@ use crate::{
 use self::symbol::DefaultSymbol;
 
 pub trait Interner {
-    /// Returns the number of elements interned by the interner.
+    type Symbol: Symbol;
+    type Value: ?Sized;
+
+    type Iter<'a>: Iterator<Item = (Self::Symbol, &'a Self::Value)>
+    where
+        Self: 'a;
+
+    /// Returns the number of items interned by the interner.
     fn len(&self) -> usize;
 
-    /// Returns `true` if the interner has no interned values.
+    /// Returns `true` if the interner has no interned items.
     fn is_empty(&self) -> bool;
+
+    /// Returns an iterator that yields all symbols and their interned values.
+    fn iter<'a>(&'a self) -> Self::Iter<'a>;
 }
 
 #[derive(Clone, MemSize)]
@@ -46,7 +57,15 @@ pub struct ValueInterner<V, S = DefaultSymbol, H = DefaultHashBuilder> {
     backend: Vec<V>,
 }
 
-impl<S, H> Interner for BlobInterner<S, H> {
+impl<S: Symbol, H> Interner for BlobInterner<S, H> {
+    type Symbol = S;
+    type Value = [u8];
+
+    type Iter<'a>
+        = <VecBackend<S> as Backend>::Iter<'a>
+    where
+        Self: 'a;
+
     fn len(&self) -> usize {
         self.dedup.len()
     }
@@ -54,9 +73,21 @@ impl<S, H> Interner for BlobInterner<S, H> {
     fn is_empty(&self) -> bool {
         self.dedup.is_empty()
     }
+
+    fn iter<'a>(&'a self) -> Self::Iter<'a> {
+        self.backend.iter()
+    }
 }
 
-impl<S, H> Interner for StrInterner<S, H> {
+impl<S: Symbol, H> Interner for StrInterner<S, H> {
+    type Symbol = S;
+    type Value = str;
+
+    type Iter<'a>
+        = impl Iterator<Item = (S, &'a str)>
+    where
+        Self: 'a;
+
     fn len(&self) -> usize {
         self.0.len()
     }
@@ -64,15 +95,36 @@ impl<S, H> Interner for StrInterner<S, H> {
     fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
+
+    fn iter<'a>(&'a self) -> Self::Iter<'a> {
+        self.0
+            .iter()
+            .map(|(s, blob)| (s, from_utf8_unchecked(blob)))
+    }
 }
 
-impl<V, S, H> Interner for ValueInterner<V, S, H> {
+impl<V, S: Symbol, H> Interner for ValueInterner<V, S, H> {
+    type Symbol = S;
+    type Value = V;
+
+    type Iter<'a>
+        = impl Iterator<Item = (S, &'a V)>
+    where
+        Self: 'a;
+
     fn len(&self) -> usize {
         self.dedup.len()
     }
 
     fn is_empty(&self) -> bool {
         self.dedup.is_empty()
+    }
+
+    fn iter<'a>(&'a self) -> Self::Iter<'a> {
+        self.backend.iter().enumerate().map(|(index, value)| {
+            let key = unsafe { S::try_from_usize(index).unwrap_unchecked() };
+            (key, value)
+        })
     }
 }
 
@@ -228,11 +280,6 @@ impl<S: Symbol, H: BuildHasher> BlobInterner<S, H> {
     pub fn resolve_hash(&self, symbol: S) -> (Option<&[u8]>, Option<u64>) {
         self.backend.resolve_hash(symbol)
     }
-
-    /// Returns an iterator that yields all interned strings and their symbols.
-    pub fn iter(&self) -> <VecBackend<S> as Backend>::Iter<'_> {
-        self.backend.iter()
-    }
 }
 
 impl<S: Symbol, H: BuildHasher> StrInterner<S, H> {
@@ -300,11 +347,6 @@ impl<S: Symbol, H: BuildHasher> StrInterner<S, H> {
     /// Returns the string for the given `symbol` if any.
     pub fn resolve(&self, symbol: S) -> Option<&str> {
         self.0.resolve(symbol).map(from_utf8_unchecked)
-    }
-
-    /// Returns an iterator that yields all interned strings and their symbols.
-    pub fn iter<'a>(&'a self) -> impl Iterator<Item = (S, &'a str)> {
-        self.0.iter().map(|(s, v)| (s, from_utf8_unchecked(v)))
     }
 }
 
@@ -447,14 +489,6 @@ impl<V: Eq + Hash, S: Symbol, H: BuildHasher> ValueInterner<V, S, H> {
     pub fn resolve_hash(&self, symbol: S) -> (Option<&V>, Option<u64>) {
         let value = self.resolve(symbol);
         (value, value.map(|v| self.hash_builder.hash_one(v)))
-    }
-
-    /// Returns an iterator that yields all interned strings and their symbols.
-    pub fn iter<'a>(&'a self) -> impl Iterator<Item = (S, &'a V)> {
-        self.backend.iter().enumerate().map(|(index, value)| {
-            let key = unsafe { S::try_from_usize(index).unwrap_unchecked() };
-            (key, value)
-        })
     }
 
     /// Returns an iterator that yields all interned strings and their symbols.

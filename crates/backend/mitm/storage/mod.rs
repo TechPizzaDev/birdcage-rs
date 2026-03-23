@@ -1,5 +1,5 @@
-mod transfer;
 pub mod symbols;
+mod transfer;
 
 pub use transfer::StorageTransfer;
 

@@ -1,4 +1,4 @@
-use interner::{ValueInterner, symbol::SymbolU32};
+use interner::{Interner, ValueInterner, symbol::SymbolU32};
 use mem_dbg::MemSize;
 
 use crate::mitm::storage::{

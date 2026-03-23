@@ -5,7 +5,7 @@ use crate::{
     symbol::{Symbol, expect_valid_symbol},
 };
 use core::{iter::Enumerate, marker::PhantomData, slice};
-use std::ops::Range;
+use std::{iter::FusedIterator, ops::Range};
 
 const HASH_STORE_THRESHOLD: usize = 32;
 
@@ -147,7 +147,6 @@ pub struct Iter<'a, S> {
     start: usize,
     ends: Enumerate<slice::Iter<'a, usize>>,
 }
-
 impl<'a, S> Iter<'a, S> {
     #[inline]
     pub fn new(backend: &'a VecBackend<S>) -> Self {
@@ -158,7 +157,6 @@ impl<'a, S> Iter<'a, S> {
         }
     }
 }
-
 impl<'a, S: Symbol> Iterator for Iter<'a, S> {
     type Item = (S, &'a [u8]);
 
@@ -179,9 +177,9 @@ impl<'a, S: Symbol> Iterator for Iter<'a, S> {
         })
     }
 }
-
 impl<'a, S: Symbol> ExactSizeIterator for Iter<'a, S> {
     fn len(&self) -> usize {
         self.ends.len()
     }
 }
+impl<'a, S: Symbol> FusedIterator for Iter<'a, S> {}
