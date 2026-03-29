@@ -2,15 +2,22 @@
 name = "backend"
 edition.workspace = true
 
+[lib]
+path = "./lib.rs"
+
 [[bin]]
 path = "./main.rs"
 name = "backend"
 
 [dependencies]
+mem_dbg.workspace = true
+nameof.workspace = true
+
 bumpalo.workspace = true
 hashbrown.workspace = true
 interner.path = "../interner"
-mem_dbg.workspace = true
+
+clap.workspace = true
 
 crossbeam-channel.path = "../crossbeam-channel"
 http.workspace = true

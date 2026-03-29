@@ -1,6 +1,10 @@
-pub mod request;
-pub mod response;
 pub mod storage;
+
+pub mod request;
+pub use request::{Request, RequestHeaders};
+
+pub mod response;
+pub use response::{Response, ResponseHeaders};
 
 use math_utils::float::FloatToInt;
 use simd_json::{TryTypeError, ValueType};
