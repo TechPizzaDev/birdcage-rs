@@ -1,12 +1,12 @@
 pub mod symbols;
 mod transfer;
-
 pub use transfer::StorageTransfer;
 
 use std::marker::PhantomData;
 
 use interner::{BackendError, Interner};
 use mem_dbg::MemSize;
+use serde::{Deserialize, Serialize};
 use simd_json::TryTypeError;
 
 use crate::mitm::storage::symbols::{
@@ -19,7 +19,7 @@ pub trait StorageField<T: SymbolType> {
     fn field_mut(&mut self) -> &mut SymbolInterner<T>;
 }
 
-#[derive(Default, MemSize)]
+#[derive(Default, MemSize, Serialize, Deserialize)]
 pub struct Storage {
     pub id: SymbolInterner<Id>,
     pub authority: SymbolInterner<Authority>,
@@ -29,7 +29,7 @@ pub struct Storage {
     pub mime_type: SymbolInterner<MimeType>,
 }
 impl Storage {
-    pub fn try_intern_hash<'a, T: SymbolType>(
+    pub fn try_intern_with_hash<'a, T: SymbolType>(
         &'a mut self,
         value: T::Value<'a>,
         hash: Option<u64>,
@@ -47,9 +47,10 @@ impl Storage {
     where
         Self: StorageField<T>,
     {
-        self.try_intern_hash(value, None)
+        self.try_intern_with_hash(value, None)
     }
 
+    #[inline]
     pub fn intern<'a, T: SymbolType>(
         &'a mut self,
         value: T::Value<'a>,
@@ -71,19 +72,20 @@ impl Storage {
         T::resolve(symbol, &self.field().0)
     }
 
-    pub fn resolve_hash<'a, T: SymbolType>(
+    pub fn resolve_with_hash<'a, T: SymbolType>(
         &'a self,
         symbol: &T,
     ) -> (Option<T::Value<'a>>, Option<u64>)
     where
         Self: StorageField<T>,
     {
-        T::resolve_hash(symbol, &self.field().0)
+        T::resolve_with_hash(symbol, &self.field().0)
     }
 }
 
-#[derive(MemSize)]
-pub struct SymbolInterner<T: SymbolType>(T::Storage, PhantomData<T>);
+#[derive(MemSize, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct SymbolInterner<T: SymbolType>(pub T::Storage, PhantomData<T>);
 impl<T: SymbolType> Default for SymbolInterner<T>
 where
     T::Storage: Default,

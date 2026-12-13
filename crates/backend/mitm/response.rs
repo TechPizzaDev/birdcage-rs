@@ -7,10 +7,7 @@ use simd_json::{
 use crate::{
     mitm::{
         TimeRange,
-        storage::{
-            Storage, StorageError, StorageTransfer,
-            symbols::{Id, MimeType},
-        },
+        storage::{Storage, StorageError, StorageTransfer, symbols::MimeType},
     },
     net::http::{ContentLength, Protocol, StatusCode},
     utils::json::{into_str, parse_some_u64},
@@ -18,7 +15,6 @@ use crate::{
 
 #[derive(Clone)]
 pub struct Response {
-    pub id: Id,
     pub time: TimeRange,
     pub protocol: Protocol,
     pub headers: ResponseHeaders,
@@ -27,7 +23,6 @@ pub struct Response {
 impl Response {
     #[inline(never)]
     pub fn from_object(
-        id: Id,
         object: &Object<'_, '_>,
         storage: &mut Storage,
     ) -> Result<Self, StorageError> {
@@ -49,8 +44,7 @@ impl Response {
         }
 
         Ok(Self {
-            id,
-            time: TimeRange::from_posix_secs_f64(timestamp_start, timestamp_end)?,
+            time: TimeRange::from_secs_f64(timestamp_start, timestamp_end)?,
             protocol: Protocol::from_http(http_version)?,
             headers: ResponseHeaders::from_array(headers.try_as_array()?, storage)?,
             status: StatusCode::try_from(status_code)?,
@@ -60,7 +54,6 @@ impl Response {
 impl StorageTransfer for Response {
     fn intern_at(&self, src: &Storage, dst: &mut Storage) -> Result<Self, StorageError> {
         Ok(Self {
-            id: self.id.intern_at(src, dst)?,
             time: self.time.clone(),
             protocol: self.protocol.clone(),
             headers: self.headers.intern_at(src, dst)?,

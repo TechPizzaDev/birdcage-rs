@@ -11,9 +11,10 @@ fn try_intern_at<'a, T: SymbolType>(
 where
     Storage: StorageField<T>,
 {
-    let pair = src.resolve_hash(symbol);
-    let value = pair.0.ok_or(StorageError::MissingSource)?;
-    Ok(dst.try_intern_hash(value, pair.1))
+    // Do not transfer hashes between interners; they hash builders may be randomized.
+    let (value, _hash) = src.resolve_with_hash(symbol);
+    let value = value.ok_or(StorageError::MissingSource)?;
+    Ok(dst.try_intern(value))
 }
 
 pub trait StorageTransfer: Sized {
@@ -29,14 +30,10 @@ where
             .map(Option::unwrap)
     }
 }
-impl<T: SymbolType> StorageTransfer for Option<T>
-where
-    Storage: StorageField<T>,
-{
+impl<T: StorageTransfer> StorageTransfer for Option<T> {
     fn intern_at(&self, src: &Storage, dst: &mut Storage) -> Result<Self, StorageError> {
-        let Some(symbol) = self else {
-            return Ok(None);
-        };
-        try_intern_at(symbol, src, dst)?.into_result()
+        self.as_ref()
+            .map(|inner| inner.intern_at(src, dst))
+            .transpose()
     }
 }

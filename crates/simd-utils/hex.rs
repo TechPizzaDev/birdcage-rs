@@ -10,7 +10,6 @@ enum UuidLength {
     X36,
 }
 
-#[inline(never)]
 pub fn parse_uuid(input: &[u8]) -> Result<u128, usize> {
     let (len, bytes) = match (input.len(), input) {
         (32, s) => (UuidLength::X32, u8x32::from_slice(s)),

@@ -965,7 +965,7 @@ impl<T> Receiver<T> {
     }
 
     /// Blocks the current thread until a message is received or the channel is empty and disconnected.
-    /// 
+    ///
     /// If the amount of waiters in the channel is equal to the given count, return an error.
     pub fn recv_semaphore(&self, count: Option<usize>) -> Result<T, RecvTimeoutError> {
         self.recv_core(None, count)

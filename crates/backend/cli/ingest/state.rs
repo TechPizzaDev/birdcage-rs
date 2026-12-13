@@ -1,12 +1,13 @@
-use std::{ops::AddAssign, time::Duration};
+use std::{collections::BTreeMap, ops::AddAssign, time::Duration};
 
+use arrow::array::RecordBatch;
 use simd_json::{Buffers, Tape};
 
 use crate::{
     io::DirBalancer,
     mitm::{
-        Request, Response,
-        storage::{Storage, StorageError, StorageTransfer},
+        Exchange, Request, Response,
+        storage::{Storage, StorageError, StorageTransfer, symbols::Id},
     },
 };
 
@@ -15,6 +16,7 @@ pub struct IngestHttpTiming {
     pub open: Duration,
     pub read: Duration,
     pub json: Duration,
+    pub arrow: Duration,
     pub parse: Duration,
 }
 impl<'a> AddAssign<&'a IngestHttpTiming> for IngestHttpTiming {
@@ -22,45 +24,69 @@ impl<'a> AddAssign<&'a IngestHttpTiming> for IngestHttpTiming {
         self.open += rhs.open;
         self.read += rhs.read;
         self.json += rhs.json;
+        self.arrow += rhs.arrow;
         self.parse += rhs.parse;
     }
 }
 
-#[derive(Debug, Default)]
-pub struct IngestTiming {
-    pub file_discovery: Duration,
-
-    pub req: IngestHttpTiming,
-    pub resp: IngestHttpTiming,
+#[derive(Debug)]
+pub struct IngestGroup<T> {
+    pub list: Vec<T>,
+    pub total_byte_len: u64,
+    pub timing: IngestHttpTiming,
 }
-impl<'a> AddAssign<&'a IngestTiming> for IngestTiming {
-    fn add_assign(&mut self, rhs: &'a Self) {
-        self.file_discovery += rhs.file_discovery;
-
-        self.req += &rhs.req;
-        self.resp += &rhs.resp;
+impl<T> Default for IngestGroup<T> {
+    fn default() -> Self {
+        Self {
+            list: Vec::new(),
+            total_byte_len: 0,
+            timing: IngestHttpTiming::default(),
+        }
+    }
+}
+impl<T: StorageTransfer> IngestGroup<T> {
+    pub fn append_at(
+        &mut self,
+        other: &Self,
+        src: &Storage,
+        dst: &mut Storage,
+    ) -> Result<(), StorageError> {
+        self.list.reserve(other.list.len());
+        for item in &other.list {
+            self.list.push(item.intern_at(src, dst)?);
+        }
+        self.total_byte_len += other.total_byte_len;
+        self.timing += &other.timing;
+        Ok(())
     }
 }
 
 pub struct IngestState {
     pub task_id: u64,
     pub dir_balancer: DirBalancer,
+    pub discovery_timing: Duration,
 
     pub storage: Storage,
     pub file_buf: Vec<u8>,
     pub buffers: Buffers,
     pub tape: Option<Tape<'static>>,
 
-    pub timing: IngestTiming,
+    pub pair_id: BTreeMap<Id, usize>,
+    pub req: IngestGroup<Request>,
+    pub resp: IngestGroup<Option<Response>>,
 
-    pub req_total_byte_len: u64,
-    pub req_list: Vec<Request>,
+    pub xchg_id: BTreeMap<Id, usize>,
+    pub xchg: IngestGroup<Exchange>,
 
-    pub resp_total_byte_len: u64,
-    pub resp_list: Vec<Response>,
+    pub json_decoder: arrow_json::reader::Decoder,
+    pub json_batches: Vec<RecordBatch>,
 }
 impl IngestState {
-    pub fn new(task_id: u64, dir_balancer: DirBalancer) -> Self {
+    pub fn new(
+        task_id: u64,
+        dir_balancer: DirBalancer,
+        json_decoder: arrow_json::reader::Decoder,
+    ) -> Self {
         Self {
             task_id,
             dir_balancer,
@@ -68,15 +94,19 @@ impl IngestState {
             storage: Storage::default(),
             file_buf: Vec::with_capacity(1024 * 4),
             buffers: Buffers::new(1024 * 4),
-            tape: Some(Tape::null()),
+            tape: None,
 
-            timing: IngestTiming::default(),
+            discovery_timing: Duration::ZERO,
 
-            req_total_byte_len: 0,
-            req_list: Vec::default(),
+            pair_id: BTreeMap::new(),
+            req: IngestGroup::default(),
+            resp: IngestGroup::default(),
 
-            resp_total_byte_len: 0,
-            resp_list: Vec::default(),
+            xchg_id: BTreeMap::new(),
+            xchg: IngestGroup::default(),
+
+            json_decoder,
+            json_batches: Vec::new(),
         }
     }
 
@@ -84,19 +114,21 @@ impl IngestState {
         let src = &state.storage;
         let dst = &mut self.storage;
 
-        self.req_list.reserve(state.req_list.len());
-        for req in &state.req_list {
-            self.req_list.push(req.intern_at(src, dst)?);
-        }
-        self.req_total_byte_len += state.req_total_byte_len;
+        self.discovery_timing += state.discovery_timing;
 
-        self.resp_list.reserve(state.resp_list.len());
-        for resp in &state.resp_list {
-            self.resp_list.push(resp.intern_at(src, dst)?);
-        }
-        self.resp_total_byte_len += state.resp_total_byte_len;
+        self.req.append_at(&state.req, src, dst)?;
+        self.resp.append_at(&state.resp, src, dst)?;
+        self.xchg.append_at(&state.xchg, src, dst)?;
 
-        self.timing += &state.timing;
+        for (id, &xchg) in state.xchg_id.iter() {
+            let dst_id = id.intern_at(src, dst)?;
+
+            let index = self.xchg.list.len();
+            self.xchg.list.push(state.xchg.list[xchg].clone());
+            self.xchg_id.insert(dst_id, index);
+        }
+
+        self.json_batches.extend(state.json_batches.iter().cloned());
 
         Ok(())
     }

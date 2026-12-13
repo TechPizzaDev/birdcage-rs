@@ -6,9 +6,11 @@ pub use id::Id;
 pub use result::SymbolResult;
 pub use uri::Uri;
 
+use serde::{Deserialize, Serialize};
+
 use interner::{
     Interner, StrInterner,
-    symbol::{SymbolU16, SymbolU32},
+    symbol::{Symbol, SymbolU16, SymbolU32},
 };
 
 use crate::{
@@ -31,7 +33,7 @@ pub trait SymbolType: 'static + Sized {
 
     fn resolve<'a>(symbol: &Self, storage: &'a Self::Storage) -> Option<Self::Value<'a>>;
 
-    fn resolve_hash<'a>(
+    fn resolve_with_hash<'a>(
         symbol: &Self,
         storage: &'a Self::Storage,
     ) -> (Option<Self::Value<'a>>, Option<u64>);
@@ -41,13 +43,14 @@ pub trait SymbolType: 'static + Sized {
 
 macro_rules! define_storage_symbol {
     ($field: ident, $item: ident, $inner: ty) => {
-        #[derive(Clone, Eq, Hash, PartialEq)]
+        #[derive(Clone, Eq, Hash, PartialEq, Serialize, Deserialize)]
         pub struct $item($inner);
 
         impl SymbolType for $item {
             type Storage = StrInterner<$inner>;
             type Value<'a> = &'a str;
 
+            #[inline]
             fn try_intern<'a>(
                 value: Self::Value<'a>,
                 hash: Option<u64>,
@@ -64,13 +67,15 @@ macro_rules! define_storage_symbol {
                 )
             }
 
-            fn resolve_hash<'a>(
+            #[inline]
+            fn resolve_with_hash<'a>(
                 symbol: &Self,
                 storage: &'a Self::Storage,
             ) -> (Option<Self::Value<'a>>, Option<u64>) {
-                storage.resolve_hash(symbol.0)
+                storage.resolve_with_hash(symbol.0)
             }
 
+            #[inline]
             fn resolve<'a>(symbol: &Self, storage: &'a Self::Storage) -> Option<Self::Value<'a>> {
                 storage.resolve(symbol.0)
             }
@@ -89,6 +94,14 @@ macro_rules! define_storage_symbol {
 
             fn field_mut(&mut self) -> &mut SymbolInterner<$item> {
                 &mut self.$field
+            }
+        }
+
+        impl core::fmt::Debug for $item {
+            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.debug_tuple(stringify!($item))
+                    .field(&self.0.to_usize())
+                    .finish()
             }
         }
     };

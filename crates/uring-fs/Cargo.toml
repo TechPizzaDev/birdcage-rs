@@ -1,0 +1,10 @@
+[package]
+name = "uring-fs"
+edition.workspace = true
+
+[lib]
+path = "./lib.rs"
+
+[dependencies]
+libc.workspace = true
+io-uring.workspace = true

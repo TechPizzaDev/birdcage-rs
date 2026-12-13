@@ -31,7 +31,7 @@ impl MemSize for DefaultHashBuilder {
     }
 }
 
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub(crate) struct Table<T>(HashTable<T>);
 
 impl<T> Table<T> {

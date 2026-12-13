@@ -15,6 +15,8 @@ nameof.workspace = true
 
 bumpalo.workspace = true
 hashbrown.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 interner.path = "../interner"
 
 clap.workspace = true
@@ -26,3 +28,8 @@ uring-fs.path = "../uring-fs"
 math-utils.path = "../math-utils"
 simd-json.workspace = true
 simd-utils.path = "../simd-utils"
+
+arrow = "60.2.0"
+arrow-json = "60.2.0"
+parquet = "60.2.0"
+serde_arrow = { version = "0.15.1", features = ["arrow-60"] }

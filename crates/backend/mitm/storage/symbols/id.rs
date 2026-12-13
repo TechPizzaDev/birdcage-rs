@@ -1,5 +1,9 @@
-use interner::{Interner, ValueInterner, symbol::SymbolU32};
+use interner::{
+    ValueInterner,
+    symbol::{Symbol, SymbolU32},
+};
 use mem_dbg::MemSize;
+use serde::{Deserialize, Serialize};
 
 use crate::mitm::storage::{
     Storage, StorageField, SymbolInterner,
@@ -7,13 +11,14 @@ use crate::mitm::storage::{
 };
 
 #[repr(transparent)]
-#[derive(Clone, Debug, Eq, Hash, PartialEq, MemSize)]
-#[mem_size_flat]
+#[derive(Clone, Hash, Eq, PartialEq, PartialOrd, Ord, MemSize, Serialize, Deserialize)]
+#[mem_size(flat)]
 pub struct Id(SymbolU32);
 impl SymbolType for Id {
     type Storage = ValueInterner<u128, SymbolU32>;
     type Value<'a> = u128;
 
+    #[inline]
     fn try_intern<'a>(
         value: Self::Value<'a>,
         hash: Option<u64>,
@@ -27,14 +32,16 @@ impl SymbolType for Id {
         )
     }
 
-    fn resolve_hash<'a>(
+    #[inline]
+    fn resolve_with_hash<'a>(
         symbol: &Self,
         storage: &'a Self::Storage,
     ) -> (Option<Self::Value<'a>>, Option<u64>) {
-        let (a, b) = storage.resolve_hash(symbol.0);
+        let (a, b) = storage.resolve_with_hash(symbol.0);
         (a.copied(), b)
     }
 
+    #[inline]
     fn resolve<'a>(symbol: &Self, storage: &'a Self::Storage) -> Option<Self::Value<'a>> {
         storage.resolve(symbol.0).copied()
     }
@@ -50,5 +57,10 @@ impl StorageField<Id> for Storage {
 
     fn field_mut(&mut self) -> &mut SymbolInterner<Id> {
         &mut self.id
+    }
+}
+impl std::fmt::Debug for Id {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_tuple("Id").field(&self.0.to_usize()).finish()
     }
 }

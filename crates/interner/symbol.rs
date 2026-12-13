@@ -5,15 +5,17 @@
 //! method returns `Symbol` types that allow to look-up the original string
 //! using [`StringInterner::resolve`](`crate::StringInterner::resolve`).
 
+use core::fmt;
 use core::num::{NonZeroU8, NonZeroU16, NonZeroU32, NonZeroUsize};
 use mem_dbg::MemSize;
+use serde::{Deserialize, Serialize};
 
 /// Types implementing this trait can be used as symbols for string interners.
 ///
 /// The [`StringInterner::get_or_intern`](`crate::StringInterner::get_or_intern`)
 /// method returns `Symbol` types that allow to look-up the original string
 /// using [`StringInterner::resolve`](`crate::StringInterner::resolve`).
-pub trait Symbol: Copy + Eq {
+pub trait Symbol: Copy + fmt::Debug + fmt::Display + Eq + 'static {
     /// Creates a symbol from a `usize`.
     ///
     /// Returns `None` if `index` is out of bounds for the symbol.
@@ -54,8 +56,8 @@ macro_rules! gen_symbol_for {
         struct $name:ident($non_zero:ty; $base_ty:ty);
     ) => {
         $( #[$doc] )*
-        #[derive(Debug, Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, MemSize)]
-        #[mem_size_flat]
+        #[derive(Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, MemSize, Serialize, Deserialize)]
+        #[mem_size(flat)]
         pub struct $name {
             pub(crate) value: $non_zero,
         }
@@ -78,8 +80,21 @@ macro_rules! gen_symbol_for {
                 self.value.get() as usize - 1
             }
         }
+
+        impl fmt::Debug for $name {
+            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.debug_tuple(stringify!($name)).field(&self.value).finish()
+            }
+        }
+
+        impl fmt::Display for $name {
+            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                fmt::Display::fmt(&self.to_usize(), f)
+            }
+        }
     };
 }
+
 gen_symbol_for!(
     /// Symbol that is 8-bit in size.
     ///

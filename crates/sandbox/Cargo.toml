@@ -1,0 +1,21 @@
+[package]
+name = "sandbox"
+edition.workspace = true
+
+[[bin]]
+path = "./main.rs"
+name = "sandbox"
+
+[dependencies]
+hashbrown.workspace = true
+itertools = "0.15"
+
+glob.workspace = true
+rayon = "1.12"
+
+image = "0.25"
+# palette = "0.7"
+# imagequant = "4.4"
+rgb = "0.8"
+
+blake3 = { version = "1.8" }

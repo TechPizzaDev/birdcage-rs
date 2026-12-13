@@ -1,5 +1,7 @@
 mod ingest;
 
+mod serve;
+
 use std::path::PathBuf;
 
 use clap::Parser;

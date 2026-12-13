@@ -5,9 +5,9 @@ use crate::mitm::storage::{
 
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct Uri {
-    authority: Authority,
-    path: Option<Path>,
-    query: Option<Query>,
+    pub authority: Authority,
+    pub path: Option<Path>,
+    pub query: Option<Query>,
 }
 impl Uri {
     pub fn from_path(

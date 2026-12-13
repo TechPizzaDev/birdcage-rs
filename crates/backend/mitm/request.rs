@@ -1,5 +1,6 @@
 use std::str::FromStr;
 
+use serde::{Deserialize, Serialize};
 use simd_json::{
     derived::ValueTryAsScalar,
     tape::{Array, Object, Value},
@@ -8,7 +9,7 @@ use simd_json::{
 use crate::{
     mitm::{
         TimeRange,
-        storage::symbols::{Authority, Id, MimeType, Uri, UserAgent},
+        storage::symbols::{Authority, MimeType, Uri, UserAgent},
         storage::{Storage, StorageError, StorageTransfer},
     },
     net::{Scheme, http::Protocol},
@@ -17,16 +18,14 @@ use crate::{
 
 #[derive(Clone)]
 pub struct Request {
-    id: Id,
-    time: TimeRange,
-    protocol: Protocol,
-    headers: RequestHeaders,
-    uri: Uri,
+    pub time: TimeRange,
+    pub protocol: Protocol,
+    pub headers: RequestHeaders,
+    pub uri: Uri,
 }
 impl Request {
     #[inline(never)]
     pub fn from_object(
-        id: Id,
         object: &Object<'_, '_>,
         storage: &mut Storage,
     ) -> Result<Self, StorageError> {
@@ -60,8 +59,7 @@ impl Request {
         let scheme = Scheme::from_str(scheme)?;
         let authority = Authority::from_authority_or_host(&scheme, authority, host, port, storage)?;
         Ok(Self {
-            id,
-            time: TimeRange::from_posix_secs_f64(timestamp_start, timestamp_end)?,
+            time: TimeRange::from_secs_f64(timestamp_start, timestamp_end)?,
             protocol: Protocol::from_http_request(http_version, method)?,
             uri: Uri::from_path(authority, path, storage)?,
             headers: RequestHeaders::from_array(headers.try_as_array()?, storage)?,
@@ -71,7 +69,6 @@ impl Request {
 impl StorageTransfer for Request {
     fn intern_at(&self, src: &Storage, dst: &mut Storage) -> Result<Self, StorageError> {
         Ok(Self {
-            id: self.id.intern_at(src, dst)?,
             time: self.time.clone(),
             protocol: self.protocol.clone(),
             uri: self.uri.intern_at(src, dst)?,
@@ -82,8 +79,8 @@ impl StorageTransfer for Request {
 
 #[derive(Clone, Default)]
 pub struct RequestHeaders {
-    content_type: Option<MimeType>,
-    user_agent: Option<UserAgent>,
+    pub content_type: Option<MimeType>,
+    pub user_agent: Option<UserAgent>,
 }
 impl RequestHeaders {
     #[inline(never)]

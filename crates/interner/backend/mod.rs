@@ -14,6 +14,19 @@ pub enum BackendError {
     TryReserveMetadata(TryReserveError),
 }
 
+impl std::fmt::Display for BackendError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::SymbolOverflow => f.write_str("symbol type overflown"),
+            Self::TryReserveContent(err) => write!(f, "reserving capacity for content ({})", err),
+            Self::TryReserveDedup(err) => {
+                write!(f, "reserving capacity for deduplicator ({})", err)
+            }
+            Self::TryReserveMetadata(err) => write!(f, "reserving capacity for metadata ({})", err),
+        }
+    }
+}
+
 pub trait Backend {
     /// The symbol used by the interner backend.
     type Symbol: Symbol;
@@ -26,15 +39,16 @@ pub trait Backend {
     /// Creates a new backend for the given capacity for values.
     fn with_capacity(capacity: usize) -> Self;
 
+    fn len(&self) -> usize;
+
     /// Interns the given value and returns its symbol.
-    fn try_intern(&mut self, value: &[u8], hash: Option<u64>)
-    -> Result<Self::Symbol, BackendError>;
+    fn try_intern(&mut self, value: &[u8], hash: u64) -> Result<Self::Symbol, BackendError>;
 
     /// Interns the given static value and returns its symbol.
     fn try_intern_static(
         &mut self,
         value: &'static [u8],
-        hash: Option<u64>,
+        hash: u64,
     ) -> Result<Self::Symbol, BackendError> {
         // The default implementation simply forwards to the normal [`intern`]
         // implementation. Backends that can optimize for this use case should

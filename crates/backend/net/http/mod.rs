@@ -1,4 +1,4 @@
-use std::{num::NonZeroU16, str::FromStr};
+use std::{fmt, num::NonZeroU16, str::FromStr};
 
 use simd_json::{ExtendedValueType, TryTypeError, ValueType};
 
@@ -141,6 +141,21 @@ pub enum HttpVersion {
     V2,
     V3,
 }
+impl HttpVersion {
+    pub fn to_str(&self) -> &'static str {
+        match self {
+            Self::V1 => "HTTP/1.0",
+            Self::V1_1 => "HTTP/1.1",
+            Self::V2 => "HTTP/2.0",
+            Self::V3 => "HTTP/3.0",
+        }
+    }
+}
+impl fmt::Display for HttpVersion {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.to_str())
+    }
+}
 impl FromStr for HttpVersion {
     type Err = TryTypeError;
 
@@ -162,36 +177,116 @@ impl FromStr for HttpVersion {
 
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub enum HttpMethod {
-    Options,
-    Get,
-    Post,
-    Put,
-    Delete,
-    Head,
-    Trace,
-    Connect,
-    Patch,
+    GET = 1,
+    PUT = 2,
+    POST = 3,
+    HEAD = 4,
+
+    OPTIONS = 5,
+    DELETE = 6,
+    TRACE = 7,
+    CONNECT = 8,
+    PATCH = 9,
+
+    MKCOL = 10,
+    LOCK = 11,
+    UNLOCK = 12,
+    COPY = 13,
+    MOVE = 14,
+    PROPFIND = 15,
+    PROPPATCH = 16,
+
+    REPORT = 17,
+    #[allow(non_camel_case_types)]
+    VERSION_CONTROL = 18,
+}
+impl HttpMethod {
+    const NAMES: [&'static str; 18] = [
+        "GET",
+        "PUT",
+        "POST",
+        "HEAD",
+        //
+        "OPTIONS",
+        "DELETE",
+        "TRACE",
+        "CONNECT",
+        "PATCH",
+        //
+        "MKCOL",
+        "LOCK",
+        "UNLOCK",
+        "COPY",
+        "MOVE",
+        "PROPFIND",
+        "PROPPATCH",
+        //
+        "REPORT",
+        "VERSION-CONTROL",
+    ];
+
+    const VALUES: [HttpMethod; 18] = [
+        Self::GET,
+        Self::PUT,
+        Self::POST,
+        Self::HEAD,
+        //
+        Self::OPTIONS,
+        Self::DELETE,
+        Self::TRACE,
+        Self::CONNECT,
+        Self::PATCH,
+        //
+        Self::MKCOL,
+        Self::LOCK,
+        Self::UNLOCK,
+        Self::COPY,
+        Self::MOVE,
+        Self::PROPFIND,
+        Self::PROPPATCH,
+        //
+        Self::REPORT,
+        Self::VERSION_CONTROL,
+    ];
+}
+impl HttpMethod {
+    pub fn to_str(&self) -> &'static str {
+        Self::NAMES[self.clone() as usize - 1]
+    }
+}
+impl fmt::Display for HttpMethod {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.to_str())
+    }
 }
 impl FromStr for HttpMethod {
     type Err = TryTypeError;
 
     fn from_str(s: &str) -> Result<Self, Self::Err> {
-        Ok(match s {
-            "GET" => HttpMethod::Get,
-            "PUT" => HttpMethod::Put,
-            "POST" => HttpMethod::Post,
-            "HEAD" => HttpMethod::Head,
-            "OPTIONS" => HttpMethod::Options,
-            "DELETE" => HttpMethod::Delete,
-            "TRACE" => HttpMethod::Trace,
-            "CONNECT" => HttpMethod::Connect,
-            "PATCH" => HttpMethod::Patch,
-            _ => {
-                return Err(TryTypeError {
-                    expected: ValueType::Custom("http_method"),
-                    got: ValueType::String,
-                });
+        return match s {
+            "GET" => Ok(HttpMethod::GET),
+            "PUT" => Ok(HttpMethod::PUT),
+            "POST" => Ok(HttpMethod::POST),
+            "HEAD" => Ok(HttpMethod::HEAD),
+            u => uncommon(u),
+        };
+
+        #[cold]
+        fn uncommon(s: &str) -> Result<HttpMethod, TryTypeError> {
+            for (index, name) in HttpMethod::NAMES.iter().enumerate() {
+                if s.eq_ignore_ascii_case(name) {
+                    return Ok(HttpMethod::VALUES[index].clone());
+                }
             }
-        })
+
+            return Err(TryTypeError {
+                expected: ValueType::Custom("http_method"),
+                got: if s.is_empty() {
+                    ValueType::Custom("empty")
+                } else {
+                    ValueType::String
+                },
+            });
+        }
     }
 }

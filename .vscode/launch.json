@@ -1,0 +1,63 @@
+{
+    // Use IntelliSense to learn about possible attributes.
+    // Hover to view descriptions of existing attributes.
+    // For more information, visit: https://go.microsoft.com/fwlink/?linkid=830387
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "'backend' test",
+            "type": "lldb",
+            "request": "launch",
+            "cargo": {
+                "args": [
+                    "test",
+                    "--bin=backend",
+                    "--package=backend"
+                ]
+            }
+        },
+        {
+            "name": "'interner' test",
+            "type": "lldb",
+            "request": "launch",
+            "cargo": {
+                "args": [
+                    "test",
+                    "--package=interner"
+                ]
+            }
+        },
+        {
+            "name": "'server' bin",
+            "type": "lldb",
+            "request": "launch",
+            "cargo": {
+                "args": [
+                    "run",
+                    "--bin=server",
+                    "--package=server"
+                ]
+            },
+            "env": {
+                "RUST_LOG": "info"
+            },
+            "args": []
+        },
+        {
+            "name": "'sandbox' bin",
+            "type": "lldb",
+            "request": "launch",
+            "cargo": {
+                "args": [
+                    "run",
+                    "--bin=sandbox",
+                    "--package=sandbox"
+                ]
+            },
+            "env": {
+                "RUST_LOG": "info"
+            },
+            "args": []
+        },
+    ]
+}

@@ -1,4 +1,5 @@
 use mem_dbg::MemSize;
+use serde::{Deserialize, Serialize};
 
 use crate::{
     backend::{Backend, BackendError},
@@ -10,7 +11,7 @@ use std::{iter::FusedIterator, ops::Range};
 const HASH_STORE_THRESHOLD: usize = 32;
 
 /// Accumulates strings into a contiguous vector.
-#[derive(Debug, MemSize)]
+#[derive(Debug, MemSize, Serialize, Deserialize)]
 pub struct VecBackend<S> {
     ends: Vec<usize>,
     buffer: Vec<u8>,
@@ -44,7 +45,7 @@ impl<S: Symbol> VecBackend<S> {
     }
 
     #[inline]
-    fn span_to_val(&self, index: Range<usize>) -> Option<&[u8]> {
+    fn span_to_blob(&self, index: Range<usize>) -> Option<&[u8]> {
         self.buffer.get(index)
     }
 
@@ -55,6 +56,21 @@ impl<S: Symbol> VecBackend<S> {
             let from = self.ends.get(index.wrapping_sub(1)).copied().unwrap_or(0);
             from..to
         })
+    }
+}
+
+#[inline]
+fn value_and_hash(blob: &[u8]) -> (&[u8], Option<u64>) {
+    if blob
+        .len()
+        .checked_sub(size_of::<u64>())
+        .is_some_and(|len| len > HASH_STORE_THRESHOLD)
+    {
+        let (value, tail) = blob.split_at(blob.len() - size_of::<u64>());
+        let hash = tail.as_array().copied().map(u64::from_ne_bytes);
+        (value, hash)
+    } else {
+        (blob, None)
     }
 }
 
@@ -76,13 +92,17 @@ impl<S: Symbol> Backend for VecBackend<S> {
         }
     }
 
-    fn try_intern(
-        &mut self,
-        value: &[u8],
-        hash: Option<u64>,
-    ) -> Result<Self::Symbol, BackendError> {
+    fn len(&self) -> usize {
+        self.ends.len()
+    }
+
+    fn try_intern(&mut self, value: &[u8], hash: u64) -> Result<Self::Symbol, BackendError> {
         let symbol = self.next_symbol().ok_or(BackendError::SymbolOverflow)?;
-        let hash = (value.len() > HASH_STORE_THRESHOLD).then(|| hash.unwrap().to_ne_bytes());
+        let hash = if value.len() > HASH_STORE_THRESHOLD {
+            Some(hash.to_ne_bytes())
+        } else {
+            None
+        };
 
         self.buffer
             .try_reserve(value.len() + hash.map_or(0, |s| s.len()))
@@ -102,19 +122,15 @@ impl<S: Symbol> Backend for VecBackend<S> {
 
     #[inline]
     fn resolve_hash(&self, symbol: Self::Symbol) -> (Option<&[u8]>, Option<u64>) {
-        let Some(value) = self
+        let Some(blob) = self
             .symbol_to_span(symbol)
-            .and_then(|index| self.span_to_val(index))
+            .and_then(|index| self.span_to_blob(index))
         else {
             return (None, None);
         };
 
-        if value.len() > HASH_STORE_THRESHOLD {
-            let (value, tail) = value.split_at(value.len() - size_of::<u64>());
-            let hash = tail.try_into().ok().map(u64::from_ne_bytes);
-            return (Some(value), hash);
-        }
-        (Some(value), None)
+        let (value, hash) = value_and_hash(blob);
+        (Some(value), hash)
     }
 
     #[inline]
@@ -168,12 +184,10 @@ impl<'a, S: Symbol> Iterator for Iter<'a, S> {
     fn next(&mut self) -> Option<Self::Item> {
         self.ends.next().map(|(id, &to)| {
             let from = core::mem::replace(&mut self.start, to);
-            let val = self.backend.span_to_val(from..to);
-            (
-                expect_valid_symbol(id),
-                // SAFETY: Spans are provided by backend
-                unsafe { val.unwrap_unchecked() },
-            )
+            // SAFETY: Spans are provided by backend
+            let blob = unsafe { self.backend.span_to_blob(from..to).unwrap_unchecked() };
+
+            (expect_valid_symbol(id), value_and_hash(blob).0)
         })
     }
 }
@@ -183,3 +197,37 @@ impl<'a, S: Symbol> ExactSizeIterator for Iter<'a, S> {
     }
 }
 impl<'a, S: Symbol> FusedIterator for Iter<'a, S> {}
+
+#[cfg(test)]
+mod tests {
+    use crate::{
+        backend::{Backend, VecBackend, vec::HASH_STORE_THRESHOLD},
+        symbol::SymbolUsize,
+    };
+
+    #[test]
+    fn test_roundtrip() {
+        let mut backend = VecBackend::<SymbolUsize>::default();
+
+        let array: [u8; 64] = std::array::from_fn(|i| i as u8);
+        let hash = 1234;
+        let symbol = backend.try_intern(&array, hash).unwrap();
+        assert_eq!(
+            (Some(array.as_slice()), Some(hash)),
+            backend.resolve_hash(symbol)
+        );
+
+        assert_eq!(backend.iter().next(), Some((symbol, array.as_slice())));
+    }
+
+    #[test]
+    fn test_hash_threshold_roundtrip() {
+        let mut backend = VecBackend::<SymbolUsize>::default();
+
+        let array: [u8; HASH_STORE_THRESHOLD] = std::array::from_fn(|i| i as u8);
+        let symbol = backend.try_intern(&array, 0).unwrap();
+        assert_eq!((Some(array.as_slice()), None), backend.resolve_hash(symbol));
+
+        assert_eq!(backend.iter().next(), Some((symbol, array.as_slice())));
+    }
+}
